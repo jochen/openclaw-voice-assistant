@@ -647,9 +647,16 @@ der Mute im Gerät sitzt. Der Knopf am Gerät wird respektiert (beendet eine
 Zeitgrenze, bekommt selbst keine), nur geloggt. Eingänge, alle in diese eine
 Klasse:
 - Sprache: `services/mikro_parser.py`, Zweig in STATE_PROCESSING vor der
-  Musik, Erst-Turn, **auch am Satelliten** (nur von dort geht „hör wieder
+  Musik, **auch am Satelliten** (nur von dort geht „hör wieder
   zu“). Uhrzeiten („bis 22 Uhr“) → Brain. Gegen 758 Log-Transkripte und
-  60 131 Testset-Sätze: kein einziger Treffer.
+  60 131 Testset-Sätze: kein einziger Treffer. **Seit 2026-11-22 auch im
+  Follow-up und nach der Rückfrage** (nicht per Barge-in), satzweise geprüft,
+  dazu „stell/schalt dich stumm“ (nur mit „dich“), „hör (…) nicht zu“
+  (Imperativ), „Ohren zu“. Anlass: „stell dich taub“ als „stelle ich für
+  zehn Minuten auf“ verhört, die Klarstellung im Follow-up ging an den
+  Brain („das machst du selbst“), der dritte Versuch hatte eine
+  Feststellung davor („Dein Mikrofon ist noch an. Du sollst …“). Erneut
+  gegen 668 Journal-Transkripte + 59 322 Sätze: neu nur Jochens Versuche.
 - MQTT (`mqtt_topic`, hier `gaston/mikro`): `{"action": …}` schaltet um
   (Zigbee-Knopf über Node-RED, oder das zigbee2mqtt-Topic direkt),
   `{"stumm", "minuten", "ansage"}` gezielt. Retained zählt nicht.

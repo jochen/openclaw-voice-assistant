@@ -7,8 +7,16 @@ Haupt-Mikrofon hört den Satz nicht.
 
 Regeln:
 
-- **Stumm**: „taub“ mit stell/sei/mach/schalt, „Mikro(fon) aus/stumm“,
-  „hör weg“, „hör nicht mehr zu“.
+- **Stumm**: „taub“ mit stell/sei/mach/schalt, „taub stellen/schalten“,
+  „stell/schalt dich stumm“ (nur mit „dich“, sonst wäre „mach die Musik
+  stumm“ ein Treffer), „Mikro(fon) aus/stumm“, „hör weg“, „hör (mal zehn
+  Minuten) nicht (mehr) zu“ (nur Imperativ, „du hörst mir nicht zu“ ist eine
+  Klage), „mach die Ohren zu“. „sei still“ zählt nicht, das betrifft das
+  Sprechen.
+- **Satzweise** (seit 2026-11-22): jeder Satz für sich, alle Treffer müssen
+  dasselbe wollen. Anlass: „Dein Mikrofon ist noch an. Du sollst dich taub
+  stellen, taub schalten.“ — der erste Satz ist eine Feststellung (und
+  wäre als „Mikrofon … an“ ein Gegen-Treffer), der zweite der Befehl.
 - **Wieder an**: „hör wieder zu“, „Mikro(fon) wieder an/ein“, „nicht mehr
   taub“.
 - **Dauer** wie beim Timer („für eine halbe Stunde“). Keine Dauer → der
@@ -47,7 +55,11 @@ _STUMM = re.compile(
     rf"\b(?:stell|sei|mach|schalt)\w*\s+(?:\w+\s+){{0,6}}taub\b|\btaub\s+(?:stellen|schalten|machen)\b"
     rf"|\b{_MIKRO}\s+(?:\w+\s+){{0,2}}(?:aus|stumm|ab)(?:schalten|machen)?\b"
     rf"|\b(?:schalt|mach)\w*\s+(?:\w+\s+){{0,2}}{_MIKRO}\s+(?:\w+\s+)?(?:aus|stumm|ab)\b"
-    rf"|\bhör\w*\s+(?:\w+\s+){{0,2}}(?:weg|nicht\s+mehr\s+zu)\b")
+    rf"|\bhör\w*\s+(?:\w+\s+){{0,2}}(?:weg|nicht\s+mehr\s+zu)\b"
+    rf"|\b(?:stell|schalt|mach)\w*\s+dich\s+(?:\w+\s+){{0,6}}stumm\b"
+    rf"|\bdich\s+(?:\w+\s+){{0,4}}stumm\s+(?:stellen|schalten|machen)\b"
+    rf"|\bhöre?\s+(?:\w+\s+){{0,4}}nicht\s+(?:mehr\s+)?zu\b"
+    rf"|\b(?:mach|halt)\w*\s+(?:\w+\s+){{0,3}}ohren\s+zu\b")
 _UNBEGRENZT = re.compile(
     r"\bbis\s+(?:ich|du|wir|man|jemand)\b.*\b(?:wieder|an|ein)\w*|\bbis\s+auf\s+weiteres\b"
     r"|\bdauerhaft\b|\bfür\s+immer\b|\bohne\s+zeit\w*")
@@ -56,12 +68,13 @@ _FRAGE = {"bist", "warum", "wieso", "weshalb", "wie", "wann", "ob", "wer", "hast
 _VERNEINUNG = re.compile(r"\b(?:nicht|kein\w*|nie)\b")
 
 
-def parse(text: str) -> MikroBefehl | None:
-    if not text:
-        return None
-    klein = text.lower()
+_SATZENDE = re.compile(r"[.!?;]+")
+
+
+def _satz(klein: str):
+    """Urteil eines einzelnen Satzes: True = stumm, False = an, None = nichts."""
     woerter = _TOKEN.findall(klein)
-    if not woerter or len(woerter) > _MAX_WOERTER or set(woerter) & _FRAGE:
+    if not woerter or set(woerter) & _FRAGE:
         return None
     an, stumm = _AN.search(klein), _STUMM.search(klein)
     if an and stumm and "nicht mehr taub" in an.group(0):
@@ -72,9 +85,23 @@ def parse(text: str) -> MikroBefehl | None:
     # Verneinung ausserhalb des Musters: „stell dich nicht taub“
     rest = klein[:treffer.start()] + " " + klein[treffer.end():]
     if _VERNEINUNG.search(rest) or (stumm and _VERNEINUNG.search(treffer.group(0))
-                                    and "nicht mehr zu" not in treffer.group(0)):
+                                    and not re.search(r"nicht\s+(?:mehr\s+)?zu\b",
+                                                      treffer.group(0))):
         return None
-    if an:
+    return bool(stumm)
+
+
+def parse(text: str) -> MikroBefehl | None:
+    if not text:
+        return None
+    klein = text.lower()
+    woerter = _TOKEN.findall(klein)
+    if not woerter or len(woerter) > _MAX_WOERTER:
+        return None
+    urteile = {u for satz in _SATZENDE.split(klein) if (u := _satz(satz)) is not None}
+    if len(urteile) != 1:
+        return None
+    if not urteile.pop():
         return MikroBefehl(stumm=False)
     if _UNBEGRENZT.search(klein):
         return MikroBefehl(stumm=True, unbegrenzt=True)

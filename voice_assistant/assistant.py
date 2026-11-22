@@ -2748,12 +2748,17 @@ def run() -> None:
                         pending_reply_text[0] = None
                         state = STATE_PAUSE
                         state_start = time.time()
-                    elif (followup_round == 0 and not unklar_round and not war_bargein
+                    elif (not war_bargein
                           and pending_timer is None and mikro is not None
                           and (mikro_befehl := mikro_parser.parse(text)) is not None):
                         # --- „Gaston, stell dich taub“ (services/mikro_stumm.py) ---
                         # Auch am Satelliten: nur von dort geht „hör wieder
                         # zu“, das stumme Haupt-Mikrofon hört den Satz nicht.
+                        # Auch im Follow-up und nach der Rückfrage (seit
+                        # 2026-11-22): „stell dich taub“ wurde als „stelle ich
+                        # für zehn Minuten auf“ verhört, die Klarstellung im
+                        # Follow-up ging an den Brain, der antwortete „das
+                        # machst du selbst“.
                         bargein_abgebrochen_audio = None
                         _flush_endpoint(text, ausgang="mikro")
                         if mikro_befehl.stumm:
@@ -2773,6 +2778,7 @@ def run() -> None:
                         speaker.speak(mikro_erg.text)
                         leds.set_phase(LED_IDLE)
                         followup_round = 0
+                        unklar_round = 0
                         pending_reply_text[0] = None
                         state = STATE_PAUSE
                         state_start = time.time()
