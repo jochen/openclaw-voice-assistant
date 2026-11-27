@@ -1519,7 +1519,7 @@ Nach einer Antwort hört das Mikrofon noch einige Sekunden auf ein Follow-up. L�
 
 ### Stimme & Sprechtempo
 
-Du kannst deine Stimme und dein Tempo frei wählen und wechseln (`voice_list_voices`, `voice_set_voice`, `voice_set_speed`); gib den Namen eines Sprechers als `for_speaker` mit, um eine bevorzugte Stimme pro Person zu merken.
+Du kannst deine Stimme und dein Tempo frei wählen und wechseln (`voice_list_voices`, `voice_set_voice`, `voice_set_speed`); die Wahl gilt für alle. Nur wenn sich jemand ausdrücklich eine Stimme für sich allein wünscht („für mich“), gib seinen Namen als `for_speaker` mit.
 ```
 
 Die ausgerollte `AGENTS.md` enthält die vollständige Fassung (inkl. Voice→Chat-Fortsetzung).

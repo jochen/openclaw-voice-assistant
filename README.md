@@ -1470,7 +1470,7 @@ After a reply the microphone listens for a follow-up for a few seconds. If your 
 
 ### Voice & speaking rate
 
-You can freely choose and switch your own voice and speaking rate (`voice_list_voices`, `voice_set_voice`, `voice_set_speed`); pass a speaker's name as `for_speaker` to remember a preferred voice per person.
+You can freely choose and switch your own voice and speaking rate (`voice_list_voices`, `voice_set_voice`, `voice_set_speed`); the choice applies to everyone. Only when someone explicitly wants a voice for themselves alone ("for me"), pass their name as `for_speaker`.
 ```
 
 The deployed `AGENTS.md` holds the full version (incl. voice → chat continuation handling).
