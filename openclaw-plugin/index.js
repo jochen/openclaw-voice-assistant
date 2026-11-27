@@ -180,9 +180,11 @@ export default definePluginEntry({
         "Wechselt die Stimme, mit der der Voice-Assistant spricht (z.B. wenn der Nutzer eine andere/weibliche/lustige Stimme will). " +
         "voice ist der Stimmenname aus voice_list_voices; model optional für exakte Wahl. " +
         "speed optional (1.0 normal, >1 schneller). " +
-        "for_speaker: wenn gesetzt, wird diese Stimme dauerhaft für diesen Sprecher gemerkt und künftig automatisch verwendet — nutze dafür den erkannten Sprechernamen. " +
-        "fuer_alle: true, wenn die Stimme die Standard-Stimme für alle werden soll („für alle“, „als normale Stimme“); bleibt auch nach einem Neustart. " +
-        "Ohne for_speaker und fuer_alle gilt die Wahl nur vorübergehend für den, der gerade spricht — sag dann nicht, sie gelte für alle oder dauerhaft.",
+        "Ohne for_speaker gilt die Stimme für ALLE und dauerhaft, auch für die, die vorher eine eigene hatten — " +
+        "das ist der Normalfall („stell deine Stimme auf X“, „sprich mit X“). " +
+        "for_speaker NUR, wenn jemand ausdrücklich eine Stimme für sich allein will („für mich“, „als meine Stimme“): " +
+        "dann den erkannten Sprechernamen bzw. den Namen des Absenders. " +
+        "Sag danach nur, was die Antwort des Tools bestätigt.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -191,8 +193,8 @@ export default definePluginEntry({
           voice: { type: "string", description: "Stimmenname aus voice_list_voices (genau wie dort geschrieben)." },
           model: { type: "string", description: "Optional: exakte Modell-ID, falls eine Stimme in mehreren Modellen existiert." },
           speed: { type: "number", description: "Optional: Sprechtempo (1.0 normal, >1 schneller, <1 langsamer)." },
-          for_speaker: { type: "string", description: "Optional: erkannter Sprechername, für den diese Stimme dauerhaft gemerkt werden soll." },
-          fuer_alle: { type: "boolean", description: "Optional: true = dauerhafte Standard-Stimme für alle." },
+          for_speaker: { type: "string", description: "Nur auf ausdrücklichen Wunsch: Name der Person, die diese Stimme für sich allein will." },
+          fuer_alle: { type: "boolean", description: "Veraltet, ohne Wirkung: ohne for_speaker gilt die Wahl ohnehin für alle." },
         },
       },
       async execute(_toolCallId, params) {
@@ -227,7 +229,7 @@ export default definePluginEntry({
           return textResult(`Voice-Dienst nicht erreichbar: ${err.message}`, { ok: false });
         }
 
-        if (payload.fuer_alle && data?.text) {
+        if (data?.text) {
           return textResult(data.text, { ok: true, details: data });
         }
         const active = data?.active ?? {};

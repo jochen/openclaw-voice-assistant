@@ -1080,8 +1080,14 @@ Durchlauf 2026-11-09: `edgar_3` aus einem Hörbuchausschnitt. **Standard für
 alle** (`voice_set_voice` mit `fuer_alle`, seit 2026-11-09): steht in
 `<lager>/_standard.json` und gewinnt gegen `antwort_tts_voice`; Anlass: der
 Brain sollte „für alle“ umstellen, hatte kein Werkzeug dafür und meldete
-trotzdem Vollzug. Ohne `for_speaker`/`fuer_alle` gilt eine Wahl nur
-vorübergehend für den Sprecher. Tests: `tests/test_stimmen_eingang.py`.
+trotzdem Vollzug. **Seit 2026-11-27 gilt jede Wahl ohne `for_speaker` für
+alle** (Jochen: „setze eine Stimme“ heißt für alle, „für mich“ nur
+ausdrücklich), und eigene Stimmen einzelner Sprecher fallen dabei weg. Anlass
+Fablab: „stell deine Stimme auf Vader 2“ per Telegram war vorübergehend „für
+den, der gerade spricht“, beim nächsten Sprach-Turn gewann Jochens
+gespeicherte Vorliebe, und der Brain behauptete weiter Vader 2. Ohne Lager
+bleibt die alte vorübergehende Wahl. Tests: `tests/test_stimmen_eingang.py`,
+`tests/test_stimmen.py`.
 
 ### Satz-Planer (`satz_planer`, seit 2026-11-22, Branch `feature/satz-planer`)
 
