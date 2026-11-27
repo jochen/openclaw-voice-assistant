@@ -489,7 +489,12 @@ export default definePluginEntry({
         "die Probe wird zerlegt, schlechte Stücke fliegen raus, die besten (höchstens fünf) kommen als " +
         "Sprachnachrichten mit Nummer in den Hauskanal. Danach wählt der Nutzer eine Nummer — dann " +
         "voice_stimme_waehlen. Du musst die Hörproben nicht selbst schicken. " +
-        "Am besten taugen ruhige, ganze Sätze von einem Sprecher ohne Musik, 5–8 Sekunden je Satz.",
+        "Am besten taugen ruhige, ganze Sätze von einem Sprecher ohne Musik, 5–8 Sekunden je Satz. " +
+        "Nur aus einer Datei im Chat: kommt die Bitte über das Mikrofon („lern meine Stimme und sprich " +
+        "damit“), bitte um eine Sprachnachricht im Telegram-Chat (10–30 Sekunden, ganze Sätze, ruhiger " +
+        "Raum) und ruf dieses Tool erst auf, wenn sie da ist. Zum Erkennen eines Sprechers ist " +
+        "voice_enroll_speaker da, nicht dieses Tool. Die neue Stimme ist erst nach voice_stimme_waehlen " +
+        "angelegt und erst nach voice_set_voice in Gebrauch — sag vorher nicht, Gaston spreche schon damit.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -590,7 +595,13 @@ export default definePluginEntry({
       name: "voice_enroll_speaker",
       label: "Stimme anlernen",
       description:
-        "Speichert die zuletzt aufgenommene Stimme als Stimm-Referenz für die Person <name>. " +
+        "Speichert die zuletzt aufgenommene Stimme als Stimm-Referenz für die Person <name>, " +
+        "damit der Sprachassistent ERKENNT, wer spricht. Danach spricht Gaston NICHT mit dieser Stimme. " +
+        "Will jemand, dass Gaston mit seiner (oder einer anderen) Stimme SPRICHT, ist das " +
+        "voice_stimme_einreichen, und dafür braucht es eine Sprachnachricht oder Audiodatei im " +
+        "Telegram-Chat; über das Mikrofon des Sprachassistenten geht das nicht. Ist unklar, was " +
+        "gemeint ist (erkennen oder damit sprechen), frag kurz nach. Sag nach diesem Tool nie, " +
+        "Gaston spreche jetzt mit der Stimme. " +
         "WICHTIG: Rufe dieses Tool NICHT sofort auf wenn der Nutzer Stimm-Lernen anfragt. " +
         "Bitte ihn stattdessen zuerst, folgenden Trainingssatz laut vorzulesen — " +
         "erst im nächsten Follow-up-Turn (wenn er den Satz gesprochen hat) wird das Tool aufgerufen. " +
