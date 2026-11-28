@@ -238,7 +238,13 @@ class _Handler(BaseHTTPRequestHandler):
                 })
                 return
 
-        if body.get("fuer_alle") is True:
+        # Ohne for_speaker gilt eine Wahl für alle (Jochen 2026-11-27): die
+        # alte vorübergehende Wahl „für den, der gerade spricht“ überlebte aus
+        # Telegram keinen Sprach-Turn. Ohne eigenes Stimmen-Lager gibt es keinen
+        # dauerhaften Standard, dort bleibt es bei der vorübergehenden Wahl.
+        fuer_alle = body.get("fuer_alle") is True or (
+            not for_speaker and getattr(_voice_controller, "stimmen", None) is not None)
+        if fuer_alle:
             from voice_assistant.state import voice_state
             try:
                 eigene = _voice_controller.set_standard(voice, voice_state.get_last_speaker())
@@ -248,10 +254,10 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send_json(502, {"error": f"set voice failed: {e}"})
                 return
-            text = f"{voice} ist jetzt die Standard-Stimme für alle, auch nach einem Neustart."
+            text = f"{voice} ist jetzt die Stimme für alle, auch nach einem Neustart."
             if eigene:
-                text += (f" Eine eigene Stimme behalten: {', '.join(eigene)} "
-                         "(das ändert nur, wer für sich selbst eine andere wählt).")
+                text += (f" Die eigenen Stimmen von {', '.join(eigene)} gelten damit nicht mehr; "
+                         "wer wieder eine eigene will, sagt es ausdrücklich für sich.")
             self._send_json(200, {"ok": True, "text": text, "eigene_stimme": eigene,
                                   "active": self._active_state()})
             return

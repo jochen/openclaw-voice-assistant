@@ -324,22 +324,27 @@ class VoiceController:
     def set_standard(self, voice: str, speaker: str | None = None) -> list[str]:
         """Standard-Stimme für alle, dauerhaft (nur mit eigenem Stimmen-Lager).
 
-        Wer „für alle“ sagt, meint sich mit: eine eigene gespeicherte Wahl des
-        Sprechers fällt weg. Gibt die Sprecher zurück, die eine andere eigene
-        Stimme behalten (der Brain soll das sagen, nicht „für alle“ behaupten)."""
+        „Für alle“ heißt für alle (Jochen 2026-11-27): jede eigene gespeicherte
+        Stimme eines Sprechers fällt weg, wer danach eine eigene will, sagt es
+        ausdrücklich (for_speaker). Vorher blieb die Vorliebe stehen und gewann
+        beim nächsten Sprach-Turn — im Fablab sprach Mister Handy nach
+        „stell deine Stimme auf Vader 2“ weiter mit der alten Stimme.
+        ``speaker`` ist nur fürs Protokoll (wer es wollte). Gibt die Sprecher
+        zurück, deren eigene Stimme damit wegfiel."""
         if self.stimmen is None:
             raise ValueError("Eine Standard-Stimme für alle gibt es nur mit eigenen Stimmen")
         self.stimmen.standard_setzen(voice, von=speaker)
-        key = self._norm(speaker)
-        if key and key in self._speaker_map:
-            del self._speaker_map[key]
+        weg = sorted(self._speaker_map)
+        if weg:
+            log.info("VoiceController: eigene Stimmen entfallen: %s",
+                     {k: v.get("voice") for k, v in self._speaker_map.items()})
+            self._speaker_map = {}
             self._save_map()
         self._apply(self.stimmen.modell, voice, 1.0)
         _state.voice_state.set_voice_owner(None)
         _state.voice_state.set_last_apply_ts(time.monotonic())
         log.info("VoiceController: Standard für alle = %s (von %s)", voice, speaker)
-        return sorted(k for k, v in self._speaker_map.items()
-                      if self.stimmen.wirksam(v.get("model"), v.get("voice")) != voice)
+        return weg
 
     def apply_speaker_default(self, speaker: str | None) -> None:
         """Wählt die passende Stimme für den aktuell erkannten Sprecher.

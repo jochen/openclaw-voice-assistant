@@ -426,8 +426,9 @@ again for an existing voice, both phrases or just one). Three takes of the same
 phrase compare well back to back, "Ja?" and "Okay." mixed do not; each take
 ends in a short silence. The STT check is blind on single words, so the ear
 decides, and no listening page is needed. Switching to the voice stays a
-separate step: for one person with `for_speaker`, for everyone with
-`fuer_alle` (persisted next to the store, wins over the profile's default).
+separate step: without further arguments it applies to everyone and persists
+(stored next to the store, wins over the profile's default; per-person voices
+are dropped), for one person only when asked explicitly, with `for_speaker`.
 One job at a time (`voice_assistant/services/stimmen_eingang.py`).
 
 ## A phone as a satellite (`satelliten:`, optional)
@@ -1469,7 +1470,7 @@ After a reply the microphone listens for a follow-up for a few seconds. If your 
 
 ### Voice & speaking rate
 
-You can freely choose and switch your own voice and speaking rate (`voice_list_voices`, `voice_set_voice`, `voice_set_speed`); pass a speaker's name as `for_speaker` to remember a preferred voice per person.
+You can freely choose and switch your own voice and speaking rate (`voice_list_voices`, `voice_set_voice`, `voice_set_speed`); the choice applies to everyone. Only when someone explicitly wants a voice for themselves alone ("for me"), pass their name as `for_speaker`.
 ```
 
 The deployed `AGENTS.md` holds the full version (incl. voice → chat continuation handling).
@@ -1541,7 +1542,7 @@ The companion plugin in [`openclaw-plugin/`](openclaw-plugin/) registers the too
 | `voice_speak_text(text)` | speak a short text out loud (fire-and-forget) |
 | `voice_enroll_speaker(name)` | store the last recording as this speaker's reference; every enrolment, renewal and removal is announced in the profile's Telegram chat together with the speaker recognised at that moment, because anyone can claim a free name |
 | `voice_list_speakers()` / `voice_remove_speaker(name)` | manage known speakers |
-| `voice_list_voices()` / `voice_set_voice(…)` / `voice_set_speed(…)` | switch TTS voice / rate (per speaker via `for_speaker`, default for everyone via `fuer_alle`) |
+| `voice_list_voices()` / `voice_set_voice(…)` / `voice_set_speed(…)` | switch TTS voice / rate (for everyone; per person via `for_speaker` only when asked explicitly) |
 | `voice_stimme_einreichen(datei, name)` / `voice_stimme_waehlen(stueck)` | new voice from an audio file sent in the chat: listen to pieces, pick one, truncation test |
 | `voice_stimme_kurz_anhoeren(name?)` / `voice_stimme_kurz_waehlen(satz, fassung)` | takes of "Ja?", then "Okay." as audio files, pick one by ear |
 | `voice_analyze_last_output(…)` | re-analyse the assistant's own last spoken reply (text fidelity, timing, prosody) |

@@ -39,6 +39,26 @@ class MikroParserTest(unittest.TestCase):
                      "Gaston, sei nicht mehr taub."):
             self.assertEqual(parse(satz), MikroBefehl(stumm=False), satz)
 
+    def test_neue_formen(self):
+        """Jochens Versuche vom 2026-11-22 und davor (Journal)."""
+        self.assertEqual(parse("Gaston, stell dich für zehn Minuten stumm."),
+                         MikroBefehl(stumm=True, sekunden=600))
+        self.assertEqual(parse("Gaston, hör mal zehn Minuten nicht zu."),
+                         MikroBefehl(stumm=True, sekunden=600))
+        for satz in ("Gaston, schalte dich stumm.",
+                     "Gaston, du sollst dich stumm schalten.",
+                     "Gaston, mach die Ohren zu.",
+                     "Nein, ich meine die Taub also Mikrofon aus."):
+            self.assertEqual(parse(satz), MikroBefehl(stumm=True), satz)
+
+    def test_satzweise(self):
+        self.assertEqual(
+            parse("Dein Mikrofon ist noch an. Du sollst dich taub stellen, taub schalten."),
+            MikroBefehl(stumm=True))
+        self.assertEqual(parse("Das Mikro ist aus. Hör wieder zu."), MikroBefehl(stumm=False))
+        # Widerspruch zwischen Sätzen → nichts
+        self.assertIsNone(parse("Stell dich taub. Hör wieder zu."))
+
     def test_kein_befehl(self):
         for satz in ("Gaston, bist du taub?",
                      "Warum ist das Mikro aus?",
@@ -47,6 +67,11 @@ class MikroParserTest(unittest.TestCase):
                      "Gaston, mach das Küchenlicht aus.",
                      "Der Opa ist ein bisschen taub geworden.",
                      "Gaston, du hörst mir nie zu.",
+                     "Du hörst mir nicht zu.",
+                     "Gaston, mach die Musik stumm.",
+                     "Gaston, stell den Fernseher stumm.",
+                     "Gaston, sei still für zehn Minuten.",
+                     "Gaston, stell dich nicht stumm.",
                      ""):
             self.assertIsNone(parse(satz), satz)
 

@@ -189,9 +189,11 @@ class VoiceControllerTest(_Basis):
         vc._save_map = lambda: None                    # echte speaker_voices.json bleibt
         vc._speaker_map = {"jochen": {"model": "cosyvoice3", "voice": "gaston2"},
                            "anna": {"model": "cosyvoice3", "voice": "gaston2"}}
-        eigene = vc.set_standard("thorsten", "Jochen")
-        self.assertEqual(eigene, ["anna"])             # wer „für alle“ sagt, meint sich mit
-        self.assertNotIn("jochen", vc._speaker_map)
+        eigene = vc.set_standard("thorsten", None)    # z. B. aus Telegram, kein Sprecher
+        self.assertEqual(eigene, ["anna", "jochen"])   # „für alle“ heißt für alle
+        self.assertEqual(vc._speaker_map, {})
+        vc.apply_speaker_default("jochen")             # nächster Sprach-Turn
+        self.assertEqual(vc.wirksam()[1], "thorsten")
         self.assertEqual(voice_state.get()[:2], ("cosyvoice3", "thorsten"))
         # nach einem Neustart: Lager liest die Wahl, das Profil sagt weiter gaston2
         neu = StimmenLager(self.ordner, "haus", self.lager.dienst_url, "cosyvoice3", "gaston2")

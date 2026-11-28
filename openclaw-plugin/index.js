@@ -180,9 +180,11 @@ export default definePluginEntry({
         "Wechselt die Stimme, mit der der Voice-Assistant spricht (z.B. wenn der Nutzer eine andere/weibliche/lustige Stimme will). " +
         "voice ist der Stimmenname aus voice_list_voices; model optional für exakte Wahl. " +
         "speed optional (1.0 normal, >1 schneller). " +
-        "for_speaker: wenn gesetzt, wird diese Stimme dauerhaft für diesen Sprecher gemerkt und künftig automatisch verwendet — nutze dafür den erkannten Sprechernamen. " +
-        "fuer_alle: true, wenn die Stimme die Standard-Stimme für alle werden soll („für alle“, „als normale Stimme“); bleibt auch nach einem Neustart. " +
-        "Ohne for_speaker und fuer_alle gilt die Wahl nur vorübergehend für den, der gerade spricht — sag dann nicht, sie gelte für alle oder dauerhaft.",
+        "Ohne for_speaker gilt die Stimme für ALLE und dauerhaft, auch für die, die vorher eine eigene hatten — " +
+        "das ist der Normalfall („stell deine Stimme auf X“, „sprich mit X“). " +
+        "for_speaker NUR, wenn jemand ausdrücklich eine Stimme für sich allein will („für mich“, „als meine Stimme“): " +
+        "dann den erkannten Sprechernamen bzw. den Namen des Absenders. " +
+        "Sag danach nur, was die Antwort des Tools bestätigt.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -191,8 +193,8 @@ export default definePluginEntry({
           voice: { type: "string", description: "Stimmenname aus voice_list_voices (genau wie dort geschrieben)." },
           model: { type: "string", description: "Optional: exakte Modell-ID, falls eine Stimme in mehreren Modellen existiert." },
           speed: { type: "number", description: "Optional: Sprechtempo (1.0 normal, >1 schneller, <1 langsamer)." },
-          for_speaker: { type: "string", description: "Optional: erkannter Sprechername, für den diese Stimme dauerhaft gemerkt werden soll." },
-          fuer_alle: { type: "boolean", description: "Optional: true = dauerhafte Standard-Stimme für alle." },
+          for_speaker: { type: "string", description: "Nur auf ausdrücklichen Wunsch: Name der Person, die diese Stimme für sich allein will." },
+          fuer_alle: { type: "boolean", description: "Veraltet, ohne Wirkung: ohne for_speaker gilt die Wahl ohnehin für alle." },
         },
       },
       async execute(_toolCallId, params) {
@@ -227,7 +229,7 @@ export default definePluginEntry({
           return textResult(`Voice-Dienst nicht erreichbar: ${err.message}`, { ok: false });
         }
 
-        if (payload.fuer_alle && data?.text) {
+        if (data?.text) {
           return textResult(data.text, { ok: true, details: data });
         }
         const active = data?.active ?? {};
@@ -489,7 +491,12 @@ export default definePluginEntry({
         "die Probe wird zerlegt, schlechte Stücke fliegen raus, die besten (höchstens fünf) kommen als " +
         "Sprachnachrichten mit Nummer in den Hauskanal. Danach wählt der Nutzer eine Nummer — dann " +
         "voice_stimme_waehlen. Du musst die Hörproben nicht selbst schicken. " +
-        "Am besten taugen ruhige, ganze Sätze von einem Sprecher ohne Musik, 5–8 Sekunden je Satz.",
+        "Am besten taugen ruhige, ganze Sätze von einem Sprecher ohne Musik, 5–8 Sekunden je Satz. " +
+        "Nur aus einer Datei im Chat: kommt die Bitte über das Mikrofon („lern meine Stimme und sprich " +
+        "damit“), bitte um eine Sprachnachricht im Telegram-Chat (10–30 Sekunden, ganze Sätze, ruhiger " +
+        "Raum) und ruf dieses Tool erst auf, wenn sie da ist. Zum Erkennen eines Sprechers ist " +
+        "voice_enroll_speaker da, nicht dieses Tool. Die neue Stimme ist erst nach voice_stimme_waehlen " +
+        "angelegt und erst nach voice_set_voice in Gebrauch — sag vorher nicht, Gaston spreche schon damit.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -590,7 +597,13 @@ export default definePluginEntry({
       name: "voice_enroll_speaker",
       label: "Stimme anlernen",
       description:
-        "Speichert die zuletzt aufgenommene Stimme als Stimm-Referenz für die Person <name>. " +
+        "Speichert die zuletzt aufgenommene Stimme als Stimm-Referenz für die Person <name>, " +
+        "damit der Sprachassistent ERKENNT, wer spricht. Danach spricht Gaston NICHT mit dieser Stimme. " +
+        "Will jemand, dass Gaston mit seiner (oder einer anderen) Stimme SPRICHT, ist das " +
+        "voice_stimme_einreichen, und dafür braucht es eine Sprachnachricht oder Audiodatei im " +
+        "Telegram-Chat; über das Mikrofon des Sprachassistenten geht das nicht. Ist unklar, was " +
+        "gemeint ist (erkennen oder damit sprechen), frag kurz nach. Sag nach diesem Tool nie, " +
+        "Gaston spreche jetzt mit der Stimme. " +
         "WICHTIG: Rufe dieses Tool NICHT sofort auf wenn der Nutzer Stimm-Lernen anfragt. " +
         "Bitte ihn stattdessen zuerst, folgenden Trainingssatz laut vorzulesen — " +
         "erst im nächsten Follow-up-Turn (wenn er den Satz gesprochen hat) wird das Tool aufgerufen. " +

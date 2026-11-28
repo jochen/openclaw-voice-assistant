@@ -435,9 +435,10 @@ vorhandene Stimme nach, beide Sätze oder nur einen). Drei Fassungen desselben
 Satzes lassen sich hintereinander gut vergleichen, „Ja?“ und „Okay.“ gemischt
 nicht; hinter jeder Fassung steht eine kurze Pause. Die
 STT-Prüfung ist bei Einzelwörtern blind, also entscheidet das Ohr, ohne
-Hörseite. Umschalten bleibt ein eigener Schritt: für eine Person mit
-`for_speaker`, für alle mit `fuer_alle` (neben dem Lager gespeichert, gewinnt
-gegen die Standard-Stimme des Profils). Ein Auftrag zur Zeit
+Hörseite. Umschalten bleibt ein eigener Schritt: ohne weitere Angabe für alle
+und dauerhaft (neben dem Lager gespeichert, gewinnt gegen die Standard-Stimme
+des Profils; eigene Stimmen einzelner Personen fallen dabei weg), für eine
+Person allein nur ausdrücklich mit `for_speaker`. Ein Auftrag zur Zeit
 (`voice_assistant/services/stimmen_eingang.py`).
 
 ## Ein Handy als Satellit (`satelliten:`, optional)
@@ -1518,7 +1519,7 @@ Nach einer Antwort hört das Mikrofon noch einige Sekunden auf ein Follow-up. L�
 
 ### Stimme & Sprechtempo
 
-Du kannst deine Stimme und dein Tempo frei wählen und wechseln (`voice_list_voices`, `voice_set_voice`, `voice_set_speed`); gib den Namen eines Sprechers als `for_speaker` mit, um eine bevorzugte Stimme pro Person zu merken.
+Du kannst deine Stimme und dein Tempo frei wählen und wechseln (`voice_list_voices`, `voice_set_voice`, `voice_set_speed`); die Wahl gilt für alle. Nur wenn sich jemand ausdrücklich eine Stimme für sich allein wünscht („für mich“), gib seinen Namen als `for_speaker` mit.
 ```
 
 Die ausgerollte `AGENTS.md` enthält die vollständige Fassung (inkl. Voice→Chat-Fortsetzung).
@@ -1591,7 +1592,7 @@ Das Plugin in [`openclaw-plugin/`](openclaw-plugin/) registriert die Tools, die 
 | `voice_speak_text(text)` | kurzen Text laut vorlesen (fire-and-forget) |
 | `voice_enroll_speaker(name)` | letzte Aufnahme als Referenz dieses Sprechers speichern; jedes Anlernen, Erneuern und Löschen meldet der Assistent im Telegram-Kanal des Profils, mit dem dabei erkannten Sprecher, weil sich jeder einen freien Namen nehmen kann |
 | `voice_list_speakers()` / `voice_remove_speaker(name)` | bekannte Sprecher verwalten |
-| `voice_list_voices()` / `voice_set_voice(…)` / `voice_set_speed(…)` | TTS-Stimme / Tempo wechseln (pro Sprecher via `for_speaker`, für alle via `fuer_alle`) |
+| `voice_list_voices()` / `voice_set_voice(…)` / `voice_set_speed(…)` | TTS-Stimme / Tempo wechseln (für alle; nur auf ausdrücklichen Wunsch pro Person via `for_speaker`) |
 | `voice_stimme_einreichen(datei, name)` / `voice_stimme_waehlen(stueck)` | neue Stimme aus einer Audiodatei im Chat: Stücke anhören, eins wählen, Abbruch-Test |
 | `voice_stimme_kurz_anhoeren(name?)` / `voice_stimme_kurz_waehlen(satz, fassung)` | Fassungen erst von „Ja?“, dann „Okay.“ als Audiodatei, per Gehör wählen |
 | `voice_analyze_last_output(…)` | die eigene zuletzt gesprochene Antwort erneut analysieren (Texttreue, Timing, Prosodie) |
