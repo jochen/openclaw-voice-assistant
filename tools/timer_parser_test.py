@@ -47,6 +47,18 @@ Messreihe (Aufnahmen 2026-10-10: Jochen, 54 Sätze, flüssig gesprochen)
                 Timer" wurde zum Namen "Nen".
     2026-10-10  Zahl vor "Klingeln" ist Anzahl (live: "mit einer Minute
                 und einem Klingen" -> 61 s). Alle Zahlen oben unverändert.
+    2026-12-04  "Gaston? Ja. Setz noch mal …" ging wegen des Fragezeichens
+                hinter der Anrede an den Brain, der den Timer nur behauptete.
+                Jetzt: "?" zählt nur im Satz mit "Timer"; "noch mal" =
+                stellen statt NOCH; "noch einen Timer" ohne Namen -> None;
+                > 18 Wörter -> None. Aufnahmen und Auswertungen unverändert
+                (Qwen 45/44/44/39 richtig, 0 FALSCH; medium 1 FALSCH wie
+                bisher), Vorlagen 57/0/0 (+3). Gegenprobe alt gegen neu über
+                8241 Sätze (Journal-Transkripte seit 2026-10, Tor-Sets):
+                nur die 4 gemeinten Änderungen. Die 18-Wort-Grenze fing dabei
+                einen neuen FALSCH-Fall ab (26 Wörter über einen
+                Aufnahme-Timer, vorher nur zufällig am "Gaston?" gescheitert);
+                längster echter Befehl bisher 13 Wörter.
 """
 
 from __future__ import annotations

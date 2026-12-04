@@ -91,5 +91,41 @@ class TranskriptTest(unittest.TestCase):
             self.assertIsNone(parse(t), t)
 
 
+class LiveTest(unittest.TestCase):
+    """Wörtlich aus dem Journal, 2026-12-04 (Petras Nudel-Nachmittag)."""
+
+    def _gleich(self, text, aktion, name=None, dauer=None):
+        b = parse(text)
+        self.assertIsNotNone(b, text)
+        self.assertEqual((b.aktion, schluessel(b.name), b.dauer_s),
+                         (aktion, schluessel(name), dauer), text)
+
+    def test_fragezeichen_hinter_der_anrede_zaehlt_nicht(self):
+        # 16:12 ging das an den Brain, der den Timer nur behauptete
+        self._gleich("Gaston? Ja. Setz noch mal einen Timer mit zehn Minuten.",
+                     STELLEN, None, 600)
+        # im Satz mit "Timer" bleibt es eine Frage
+        self.assertIsNone(parse("Gaston, Timer zehn Minuten?"))
+        self.assertIsNone(parse("Kannst du einen Timer stellen? Zehn Minuten."))
+
+    def test_noch_mal_heisst_neu_stellen(self):
+        self._gleich("Gaston, setze noch mal einen Timer mit zehn Minuten.", STELLEN, None, 600)
+        self._gleich("Setz noch mal einen Timer mit zehn Minuten.", STELLEN, None, 600)
+        self._gleich("Gaston, nochmal einen Timer mit zehn Minuten.", STELLEN, None, 600)
+        self._gleich("Gaston, der Timer noch zehn Minuten.", NOCH, None, 600)
+
+    def test_noch_einen_timer_ohne_namen_geht_an_den_brain(self):
+        # stellen würde einen laufenden Timer ohne Namen ersetzen
+        self.assertIsNone(parse("Gaston, setz noch einen Timer mit fünf Minuten."))
+        self._gleich("Gaston, stell noch einen Timer Kartoffel mit drei Minuten.",
+                     NOCH, "kartoffel", 180)
+
+    def test_lange_erzaehlung_ist_kein_befehl(self):
+        self.assertIsNone(parse(
+            "Gaston? Du musst den Timer glaube ich nochmal etwas korrigieren, weil sich "
+            "Sendungen immer verschieben sollten, die auf jeden Fall 10 Minuten danach "
+            "auch noch aufnehmen."))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,18 @@ Aufnahmen gezeigt haben und hier deshalb so steht:
 - Eine Zahl direkt vor "Klingeln" ist eine Anzahl ("mit einem Klingen"),
   keine Sekunde — live 2026-10-10 als 61 s gelesen.
 - Eine Uhrzeit ("Timer auf acht Uhr") ist keine Dauer → None.
+- Ein Fragezeichen zählt nur im Satz mit "Timer": Qwen schreibt die Anrede
+  oft als "Gaston?" (live 2026-12-04 16:12, "Gaston? Ja. Setz noch mal einen
+  Timer mit zehn Minuten." ging an den Brain, der den Timer nur behauptete).
+- "noch mal"/"noch einmal" heißt neu stellen, nicht "läuft noch X"
+  (dieselben Sätze am 2026-12-04 15:48/15:59: gelesen als NOCH, ging nur
+  gut, weil der alte Timer schon abgelaufen war). "noch einen Timer" meint
+  einen zweiten — ohne Namen würde stellen den ersten ersetzen → None.
+- Mehr als 18 Wörter sind kein Befehl, sondern eine Erzählung → None. Echte
+  Befehle hatten höchstens 13 (Journal seit 2026-10, Aufnahmen); erst durch
+  die Fragezeichen-Regel oben kam "Du musst den Timer glaube ich nochmal
+  etwas korrigieren, … 10 Minuten danach …" (26 Wörter, Aufnahme-Timer)
+  durch, vorher nur zufällig am "Gaston?" gescheitert.
 """
 
 from __future__ import annotations
@@ -72,6 +84,17 @@ _LOESCH = re.compile(r"\b(lösch|losch|loesch)\w*|\babbrech\w*|\bbeende\w*|\bsto
 _VERLAENGER = re.compile(r"\bverläng\w*|\bverlaeng\w*|\bplus\b|\bdazu\b|\bdrauf\b")
 _KLINGEL = re.compile(r"\bkling(el)?n\b|\bklingen\b|\bbimmel\w*|\bpiep\w*")
 _ABLEHNEN = re.compile(r"\berinner\w*|\bweck\w*")
+_MAX_WOERTER = 18
+_NOCH = re.compile(r"\bnoch\b(?!\s+(?:mal|einmal)\b)")
+_NOCH_EINER = re.compile(r"\bnoch\s+(?:ein|einen)\s+(?:\w+\s+)?\w*timer\b")
+_SATZ = re.compile(r"[^.?!]*[.?!]?")
+
+
+def _timer_satz_fragt(text: str) -> bool:
+    """Endet ein Satz mit "Timer" darin auf "?"? Ein Fragezeichen hinter
+    der Anrede ("Gaston?") zählt nicht."""
+    return any(t.rstrip().endswith("?") and ("timer" in t.lower() or "eieruhr" in t.lower())
+               for t in _SATZ.findall(text))
 
 
 def _zahl(tok: str) -> float | None:
@@ -212,7 +235,7 @@ def parse(text: str) -> TimerBefehl | None:
     s = text.lower()
     toks = _TOKEN.findall(s)
     idx = next((i for i, t in enumerate(toks) if "timer" in t or t == "eieruhr"), None)
-    if idx is None or _ABLEHNEN.search(s):
+    if idx is None or _ABLEHNEN.search(s) or len(toks) > _MAX_WOERTER:
         return None
     dauer = _dauer(toks)
     if dauer is False:
@@ -229,10 +252,12 @@ def parse(text: str) -> TimerBefehl | None:
         if anzahl:
             return TimerBefehl(KLINGELN, anzeige, klingeln=anzahl)
         return None                     # "stell einen Timer" ohne Dauer → Brain fragt nach
-    if _FRAGE.search(s) or "?" in text:
+    if _FRAGE.search(s) or _timer_satz_fragt(text):
         return None                     # Frage mit Zeitangabe — nicht raten
+    if _NOCH_EINER.search(s) and name is None:
+        return None                     # zweiter Timer ohne Namen — Brain fragt nach
     if _VERLAENGER.search(s):
         return TimerBefehl(VERLAENGERN, anzeige, dauer)
-    if re.search(r"\bnoch\b", s):
+    if _NOCH.search(s):
         return TimerBefehl(NOCH, anzeige, dauer, anzahl)
     return TimerBefehl(STELLEN, anzeige, dauer, anzahl)

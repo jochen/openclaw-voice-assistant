@@ -52,3 +52,6 @@
 {"satz": "Gaston, stell einen Timer auf acht Uhr.", "erwartet": {"aktion": null}, "hinweis": "Uhrzeit statt Dauer"}
 {"satz": "Gaston, der Timer gestern hat nicht geklingelt.", "erwartet": {"aktion": null}}
 {"satz": "Gaston, fünf Minuten für die Nudeln und zehn Minuten für die Soße.", "erwartet": {"aktion": null}, "hinweis": "zwei Timer in einem Satz - erstmal Brain"}
+{"satz": "Gaston? Ja. Setz noch mal einen Timer mit zehn Minuten.", "erwartet": {"aktion": "stellen", "name": null, "dauer_s": 600, "klingeln": null}, "hinweis": "Fragezeichen hinter der Anrede (live 2026-12-04)"}
+{"satz": "Gaston, setze noch mal einen Timer mit zehn Minuten.", "erwartet": {"aktion": "stellen", "name": null, "dauer_s": 600, "klingeln": null}, "hinweis": "noch mal = neu stellen, nicht verlaengern"}
+{"satz": "Gaston, setz noch einen Timer mit fünf Minuten.", "erwartet": {"aktion": null}, "hinweis": "zweiter Timer ohne Namen - stellen wuerde den ersten ersetzen"}
