@@ -107,5 +107,35 @@ class KontextLeckTest(unittest.TestCase):
         self.assertFalse(ist_kontext_leck("Gaston, Küchenlicht an.", None))
 
 
+
+def _wav(sek: float) -> bytes:
+    import io
+    import wave
+    b = io.BytesIO()
+    with wave.open(b, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(b"\0\0" * int(16000 * sek))
+    return b.getvalue()
+
+
+class WartezeitTest(unittest.TestCase):
+    """Fablab 2026-11-27: fest 15 s, Aufnahmen über ~17 s liefen in den Timeout."""
+
+    def test_kurz_bleibt_bei_der_untergrenze(self):
+        self.assertEqual(LlamaCppAsrStt("http://x").wartezeit(_wav(4)), 15.0)
+
+    def test_lang_waechst(self):
+        # 18,4 s Audio brauchte 15,5 s und lief live in den Timeout
+        self.assertAlmostEqual(LlamaCppAsrStt("http://x").wartezeit(_wav(18.4)), 32.6, places=1)
+
+    def test_deckel(self):
+        self.assertEqual(LlamaCppAsrStt("http://x").wartezeit(_wav(31.6)), 40.0)
+
+    def test_kaputtes_wav_untergrenze(self):
+        self.assertEqual(LlamaCppAsrStt("http://x", timeout=30).wartezeit(b"RIFF"), 30)
+
+
 if __name__ == "__main__":
     unittest.main()

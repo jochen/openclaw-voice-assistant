@@ -229,16 +229,39 @@ class LlamaCppAsrStt:
     dit voor los, ook."
     """
 
+    # Wartezeit wächst mit der Aufnahme (seit 2026-12-05). Fablab (Tesla M60)
+    # braucht ~0,85 s je Sekunde Audio (gemessen an 33 Aufnahmen vom
+    # 2026-11-27: 18,4 s -> 15,5 s, 29,9 s -> 25,6 s); unter Last mehr. Mit
+    # fest 15 s lief jede Aufnahme über ~17 s in den Timeout (9 an dem Abend),
+    # und das schwächere Speaches-small schrieb ("Mr. Andy?").
+    _JE_SEKUNDE = 1.5
+    # Obergrenze: der Hauptloop gibt die STT nach 60 s auf, der Rückfall
+    # (Speaches, 7–15 s im Fablab) braucht danach noch Platz. 30 s Audio
+    # (Deckel) brauchten dort 25–27 s.
+    _HOECHSTENS = 40.0
+
     def __init__(self, url: str, kontext=None, timeout: float = 15.0,
                  sprache: str | None = None) -> None:
         self.url = url.rstrip("/")
         self.kontext = kontext              # () -> str | None
         self.sprache = sprache
-        self.timeout = timeout
+        self.timeout = timeout              # Untergrenze; transcribe() verlängert
         self.state = SpeachesState()        # nur für stt_ok()/Cooldown-Semantik
 
+    def wartezeit(self, wav_bytes: bytes) -> float:
+        """Timeout für eine Aufnahme: 5 s + 1,5 × Audiolänge, mindestens
+        ``timeout``, höchstens 40 s (oder ``timeout``, wenn größer)."""
+        try:
+            with wave.open(io.BytesIO(wav_bytes)) as w:
+                # nframes kann ein Platzhalter sein: Länge aus den Bytes
+                sek = (len(wav_bytes) - 44) / (w.getframerate() * w.getsampwidth()
+                                               * w.getnchannels())
+        except Exception:
+            return self.timeout
+        return max(self.timeout, min(self._HOECHSTENS, 5.0 + self._JE_SEKUNDE * sek))
+
     def _post(self, wav_bytes: bytes, kontext: str | None, praefix: str = "",
-              extra: dict | None = None) -> dict:
+              extra: dict | None = None, timeout: float | None = None) -> dict:
         msgs = ([{"role": "system", "content": kontext}] if kontext else []) + [
             {"role": "user", "content": [{
                 "type": "input_audio",
@@ -252,11 +275,12 @@ class LlamaCppAsrStt:
             data=json.dumps(body).encode(),
             headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:
             return json.loads(resp.read())["choices"][0]
 
-    def _anfrage(self, wav_bytes: bytes, kontext: str | None) -> str:
-        text = self._post(wav_bytes, kontext)["message"]["content"] or ""
+    def _anfrage(self, wav_bytes: bytes, kontext: str | None,
+                 timeout: float | None = None) -> str:
+        text = self._post(wav_bytes, kontext, timeout=timeout)["message"]["content"] or ""
         # Qwen3-ASR antwortet "language German<asr_text>…"
         return text.split("<asr_text>", 1)[-1].strip()
 
@@ -292,10 +316,13 @@ class LlamaCppAsrStt:
     def transcribe(self, wav_bytes: bytes) -> str | None:
         try:
             kontext = self.kontext() if self.kontext else None
-            text = self._anfrage(wav_bytes, kontext)
+            # nur hier mit der Länge wachsend; die Wake-Prüfung ruft
+            # _anfrage direkt und behält ihre kurze Frist
+            frist = self.wartezeit(wav_bytes)
+            text = self._anfrage(wav_bytes, kontext, frist)
             if ist_kontext_leck(text, kontext):
                 print("⚠️  Qwen hat den Kontext abgeschrieben → noch einmal ohne")
-                text = self._anfrage(wav_bytes, None)
+                text = self._anfrage(wav_bytes, None, frist)
             self.state.mark_stt_ok()
             if text:
                 print(f"🗣  [qwen3-asr] Erkannt: '{text}'")
