@@ -712,7 +712,15 @@ So in a loud room the trigger becomes stricter:
       laut_faktor: 4.0
       streng_min_hits: 4
       nah_faktor: 6.0
+      followup_im_laerm: true   # false: no follow-up window when the room was loud
 ```
+
+With `followup_im_laerm: false` the follow-up window is skipped whenever the
+room was loud before the call (same rule). In a busy workshop the window
+otherwise records the people talking around the microphone and sends that to
+the brain; whoever still wants something says the wake word again. Phone
+satellites are not affected (their own microphone). Leave it on in a living
+room: at home the loud follow-ups we found were real answers.
 
 Every trigger and near-miss carries the field `umgebung` in
 `wake_events.log`; a blocked streak is a near-miss with
@@ -1610,7 +1618,7 @@ stt_llamacpp_sprache: German                     # optional: fix the language (Q
 stt_onnx_model: istupakov/parakeet-tdt-0.6b-v3-onnx   # onnx-asr, in-process, CPU
 ```
 
-Order: llama.cpp → onnx-asr → Speaches → local faster-whisper. With the actuator enabled, the context is the wake word plus the first name of every target from `/capabilities`; the model then spells device names correctly instead of guessing. If it copies the context instead of transcribing (it happens, rarely), the same recording is transcribed again without it. Without `stt_llamacpp_sprache` Qwen detects the language per recording, and on quiet or unclear recordings it guesses wrong — in our archive 26 of 373 recordings came out as English, Portuguese, Chinese, Polish, Dutch …, two of them as endless loops. With the language fixed almost all of them became readable German; English words stay English ("Stop. Nächstes Lied."). Neither engine reports `no_speech_prob`, so the Whisper hallucination filter does not apply; false triggers reach the brain with a hint instead (`anrede_hinweis`).
+Order: llama.cpp → onnx-asr → Speaches → local faster-whisper. With the actuator enabled, the context is the wake word plus the first name of every target from `/capabilities`; the model then spells device names correctly instead of guessing. If it copies the context instead of transcribing (it happens, rarely), the same recording is transcribed again without it. Without `stt_llamacpp_sprache` Qwen detects the language per recording, and on quiet or unclear recordings it guesses wrong — in our archive 26 of 373 recordings came out as English, Portuguese, Chinese, Polish, Dutch …, two of them as endless loops. With the language fixed almost all of them became readable German; English words stay English ("Stop. Nächstes Lied."). The wait for llama.cpp grows with the recording (5 s + 1.5 × its length, at least 15 s, at most 40 s): on an older GPU (Tesla M60) Qwen needs about 0.85 s per second of audio, and with a fixed 15 s every recording longer than about 17 s fell through to the weaker fallback. Neither engine reports `no_speech_prob`, so the Whisper hallucination filter does not apply; false triggers reach the brain with a hint instead (`anrede_hinweis`).
 
 **Choose by measurement, not by leaderboard.** Without reference transcripts, an STT model can still be judged by its *effect*: run its transcripts through the actuator and compare with labelled intents (`tools/stt_vergleich.py --transkripte`, candidates on another GPU via `tools/stt_kandidaten.py`). For plain text quality you need a few dozen sentences checked by ear — blind, without model names, and not only the ones where models disagree (that selection made one model look ten times better than it was). Run the Whisper baseline through the same Speaches you use live: the same model in another faster-whisper/ctranslate2 version, or on another GPU generation, produces different wording.
 

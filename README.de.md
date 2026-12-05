@@ -733,7 +733,15 @@ Deshalb wird der Trigger im lauten Raum strenger:
       laut_faktor: 4.0
       streng_min_hits: 4
       nah_faktor: 6.0
+      followup_im_laerm: true   # false: kein Follow-up-Fenster, wenn der Raum laut war
 ```
+
+Mit `followup_im_laerm: false` entfällt das Follow-up-Fenster, wenn der Raum
+vor dem Ruf laut war (dieselbe Regel). In einer vollen Werkstatt nimmt das
+Fenster sonst das Gerede rund ums Mikrofon auf und schickt es an den Brain;
+wer noch etwas will, sagt das Wakewort noch einmal. Handy-Satelliten sind
+nicht betroffen (eigenes Mikrofon). Im Wohnzimmer anlassen: daheim waren die
+lauten Follow-ups, die wir fanden, echte Antworten.
 
 Jeder Trigger und Near-Miss trägt im `wake_events.log` das Feld `umgebung`;
 ein geblockter Streak ist ein Near-Miss mit `failed_on: "umgebung"`. Weil
@@ -1660,7 +1668,7 @@ stt_llamacpp_sprache: German                     # optional: Sprache fest vorgeb
 stt_onnx_model: istupakov/parakeet-tdt-0.6b-v3-onnx   # onnx-asr, im Prozess, CPU
 ```
 
-Reihenfolge: llama.cpp → onnx-asr → Speaches → lokales faster-whisper. Mit aktivem Aktuator ist der Kontext das Wakewort plus der erste Name jedes Ziels aus `/capabilities`; das Modell schreibt Gerätenamen dann richtig, statt zu raten. Schreibt es den Kontext ab, statt zu transkribieren (selten, aber es kommt vor), wird dieselbe Aufnahme ohne Kontext erneut erkannt. Ohne `stt_llamacpp_sprache` bestimmt Qwen die Sprache je Aufnahme selbst und rät bei leisen oder undeutlichen Aufnahmen daneben — in unserem Archiv kamen 26 von 373 Aufnahmen als Englisch, Portugiesisch, Chinesisch, Polnisch, Niederländisch … heraus, zwei davon als Endlosschleife. Mit fester Sprache wurden fast alle zu lesbarem Deutsch; englische Wörter bleiben englisch („Stop. Nächstes Lied.“). Keine der beiden Engines liefert `no_speech_prob`, der Halluzinations-Filter von Whisper greift also nicht; Fehltrigger gehen stattdessen mit einem Hinweis an den Brain (`anrede_hinweis`).
+Reihenfolge: llama.cpp → onnx-asr → Speaches → lokales faster-whisper. Mit aktivem Aktuator ist der Kontext das Wakewort plus der erste Name jedes Ziels aus `/capabilities`; das Modell schreibt Gerätenamen dann richtig, statt zu raten. Schreibt es den Kontext ab, statt zu transkribieren (selten, aber es kommt vor), wird dieselbe Aufnahme ohne Kontext erneut erkannt. Ohne `stt_llamacpp_sprache` bestimmt Qwen die Sprache je Aufnahme selbst und rät bei leisen oder undeutlichen Aufnahmen daneben — in unserem Archiv kamen 26 von 373 Aufnahmen als Englisch, Portugiesisch, Chinesisch, Polnisch, Niederländisch … heraus, zwei davon als Endlosschleife. Mit fester Sprache wurden fast alle zu lesbarem Deutsch; englische Wörter bleiben englisch („Stop. Nächstes Lied.“). Die Wartezeit auf llama.cpp wächst mit der Aufnahme (5 s + 1,5 × Länge, mindestens 15 s, höchstens 40 s): auf einer älteren Karte (Tesla M60) braucht Qwen etwa 0,85 s je Sekunde Audio, und mit fest 15 s fiel jede Aufnahme über etwa 17 s auf den schwächeren Rückfall. Keine der beiden Engines liefert `no_speech_prob`, der Halluzinations-Filter von Whisper greift also nicht; Fehltrigger gehen stattdessen mit einem Hinweis an den Brain (`anrede_hinweis`).
 
 **Per Messung wählen, nicht nach Rangliste.** Auch ohne Referenz-Transkripte lässt sich ein STT-Modell an seiner *Wirkung* beurteilen: seine Transkripte durch den Aktuator schicken und mit gelabelten Absichten vergleichen (`tools/stt_vergleich.py --transkripte`, Kandidaten auf einer anderen GPU über `tools/stt_kandidaten.py`). Für die reine Textqualität braucht es ein paar Dutzend per Ohr geprüfte Sätze — blind, ohne Modellnamen, und nicht nur die, bei denen die Modelle sich uneinig sind (diese Auswahl ließ ein Modell zehnmal besser aussehen, als es war). Die Whisper-Basislinie über dasselbe Speaches laufen lassen wie im Betrieb: dasselbe Modell in einer anderen faster-whisper/ctranslate2-Fassung oder auf einer anderen GPU-Generation liefert anderen Wortlaut.
 

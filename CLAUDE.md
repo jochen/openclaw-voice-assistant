@@ -1334,6 +1334,12 @@ und schrieb bei leisen Aufnahmen Niederländisch oder Polnisch. Gemessen über
 373 archivierte Aufnahmen mit Live-Kontext: 363 gleich, die 10 anderen
 vorher fremdsprachig oder leer. Preis: ein Fernseh-Fehltrigger, vorher leer,
 wird zu „Abendlicht.“ — Laya fragt dann zurück, Gemma würde schalten.
+**Wartezeit auf Qwen wächst mit der Aufnahme** (`LlamaCppAsrStt.wartezeit`,
+seit 2026-12-05): 5 s + 1,5 × Länge, mindestens `timeout` (15), höchstens
+40 s (der Hauptloop gibt die STT nach 60 s auf). Fablab (Tesla M60) braucht
+~0,85 s je Sekunde Audio; mit fest 15 s fielen am 2026-11-27 neun lange
+Aufnahmen auf Speaches-small zurück. Nur `transcribe()`, die Wake-Prüfung
+ruft `_anfrage` direkt und behält ihre kurze Frist.
 Parakeet rechnet im Assistenten auf der CPU
 (`stt_onnx_model`, `OnnxAsrStt`). `speaches_stt_model` bleibt medium — das ist
 auch das Modell der Messwerkzeuge.
@@ -1516,6 +1522,13 @@ main übernommen. Die Faktoren sind weiter nicht gegen ein Replay vermessen;
 wer sie ändert, baut das zuerst. Der Barge-in ist
 nicht betroffen. Ende der Aufnahme am Sprecher-Pegel ist noch offen
 (hilft nur, wenn ein Mensch auslöst, nicht bei einem Fernseh-Trigger).
+**`followup_im_laerm: false` (seit 2026-12-05, nur Fablab):** war der Raum vor
+dem Ruf laut (dieselbe Regel), entfällt das Follow-up (Journal `🔊 Raum laut
+… — kein Follow-up`, keine Zeile im endpoint.log). Anlass Fablab 2026-11-27
+(Raum 960–4026, Ruhe 87): die Follow-ups nahmen Gerede auf und schickten es an
+den Brain; 04.12. dort 29 Near-Misses, per Qwen alle Gerede. Daheim bleibt es
+an: 5 von 22 Follow-ups seit 13.11. lagen im Lauten, nach Transkript alle
+echte Antworten. Unabhängig von `scharf`, Satelliten nicht betroffen.
 Tests: `tests/test_umgebung.py`.
 
 ### Aufnahme-Ende im Maschinenlärm (`vad_silero`, seit 2026-11-13)
