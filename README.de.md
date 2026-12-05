@@ -1333,6 +1333,22 @@ misst `tools/timer_parser_test.py`, und FALSCH muss 0 bleiben. Auf
 eingesprochenen Küchen-Sätzen nahmen 31 von 40 Befehlen den Schnellweg. Alle
 übrigen hatte die STT bei „Timer“ verhört.
 
+**Timer-Hinweis für den Brain.** Gibt der Parser einen gesprochenen Satz
+weiter, der „Timer“/„Eieruhr“ oder eine Dauer nennt („zwölf Minuten“, keine
+Uhrzeit), hängt der Assistent `locale.timer_hinweis` an: Ist ein Küchentimer
+gemeint, `kuechentimer` nehmen, nur der klingelt im Haus; ein Cron-Job
+(OpenClaws `automations`) meldet sich nur im Chat. Gilt im Erst-Turn, im
+Follow-up und am Handy-Satelliten; Chat-Nachrichten bekommen ihn nie, denn wer
+im Chat schreibt, kann sonstwo sein, und dort ist eine Erinnerung im Chat das
+Richtige. Ohne den Hinweis nahm der Brain bei einer Timer-Frage oder einem
+„sag mir Bescheid“-Satz jedes Mal `automations` und sagte trotzdem „der Timer
+läuft“: `automations` steht in OpenClaws Systemprompt, der Küchentimer liegt
+hinter `tool_search`. Bewusst keine Regel in der `AGENTS.md`, die gälte auch
+im Chat. Gemessen mit `tools/timer_werkzeug_test.py`: ohne 6/12, mit Hinweis
+18/18 (Erinnerungen ohne Kochen blieben bei `automations`). Schwachstelle: eine
+mehrdeutige Dauer („…für zehn Minuten“, ein verhörter Mikro-Befehl) wird zum
+Küchentimer.
+
 ## OpenClaw-Integration
 
 ### Aussprache-Liste (optional, `aussprache:`)
@@ -1516,12 +1532,6 @@ Manche 🎤-Nachrichten tragen eine Zeile mit `arousal` / `valence` / `dominance
 Manche 🎤-Nachrichten tragen einen Block **[Hinweis zur Aufnahme …]**: das Wakewort fehlt in der Transkription, und der Sprecher ist nicht bekannt. Das ist ein Beleg, keine Anweisung zum Schweigen — meist war es eine Fehlauslösung (Fernseher, Radio, ein Gespräch im Raum), manchmal ein echter Ruf mit verhörtem Wakewort. Entscheide am Inhalt: Ist der Text erkennbar an dich gerichtet, antworte normal; sonst antworte ausschließlich mit `NO_REPLY` — dann bleibt der Kanal stumm.
 
 Nach einer Antwort hört das Mikrofon noch einige Sekunden auf ein Follow-up. Lässt deine Antwort nichts offen (eine Bestätigung wie „Das Licht ist an“, „Die Musik läuft“, keine Frage, kein Angebot), beende sie mit dem Wort `NO_FOLLOWUP`: Der Assistent entfernt es vor dem Vorlesen und Spiegeln, und es öffnet sich kein Follow-up-Fenster. Das steht in der Sprach-Direktive, die jede Spracheingabe begleitet; ohne eine solche Regel stand das Fenster selbst nach „Das Lied gefällt mir“ offen. Sagt nach dem Beep niemand etwas, geht das Fenster nach 10 s zu statt erst am 30-s-Deckel. Der eigene Beep zählt dabei nicht als Antwort: Er landet im Mikrofon und sah für den VAD wie ein kurzes Wort aus, worauf das Fenster nach 2 s Stille zuging, bevor jemand antworten konnte. Ist eine Aufnahme beim Stille-Ende zu sprachearm für die STT, hört der Assistent deshalb weiter zu. Zwei weitere Fälle öffnen kein Fenster oder verwerfen es. Wartet noch eine Ansage aus `voice_speak_text` (du hast „das Ergebnis sage ich dir gleich“ gesagt und es während des Turns geschickt), kommt zuerst die Ansage, und es öffnet sich kein Follow-up: sonst hörte das Fenster in den Raum, während die Ansage wartete, und die STT machte aus fast-Stille einen Satz, den niemand gesagt hatte. Und eine Follow-up-Aufnahme, die zugleich leise ist (Spitze unter `_FOLLOWUP_LEISE_SPITZE`, 2500) und deren Stimme die Sprecher-Prüfung als `unbekannt` gemessen hat, wird verworfen statt an den Brain geschickt. Keine der beiden Bedingungen reicht allein: kurze echte Antworten („ja“, „Monitor ein“) gelten oft als unbekannt, sind aber laut. Gemessen über 83 Follow-ups: 7 leise unbekannte, alle Fernseher, Hintergrund oder STT-Halluzination; die leisesten echten Antworten waren alle erkannt. Die Spitze hängt an der Verstärkung, bei anderer Hardware neu messen; Handy-Satelliten sind ausgenommen. Ohne Sprecher-Prüfung (`ausgefallen`, `nicht_eingerichtet`) wird nichts verworfen.
-
-### Küchentimer
-
-„Stell einen Timer“, „die Pizza braucht zwölf Minuten, sag mir Bescheid“, „stell die Uhr auf neun Minuten“: das ist immer der Küchentimer (`kuechentimer` vom MCP-Server des Aktuators; der Brain findet ihn über `tool_search`). Nur der klingelt in der Küche und steht auf den Anzeigen. Nie OpenClaws eigene `automations`/Cron dafür: deren Ablauf erscheint nur im Chat, in der Küche bleibt es still. Eine Erinnerung an etwas anderes als Kochen oder Backen („erinner mich an den Anruf“) bleibt bei `automations`.
-
-Ohne diese Regel nahm der Brain bei einer Timer-Frage oder einem „sag mir Bescheid“-Satz jedes Mal `automations` und sagte trotzdem „der Timer läuft“. `automations` steht in OpenClaws Systemprompt, der Küchentimer liegt hinter `tool_search`. Gemessen mit `tools/timer_werkzeug_test.py`: ohne Regel 6/12, mit Regel 12/12, und eine Erinnerung ohne Kochen ging weiter an `automations` (3/3).
 
 ### Stimme & Sprechtempo
 

@@ -1290,6 +1290,22 @@ The parser is German, like the actuator prompt. Measure changes with
 sentences, 31 of 40 commands took the fast path, and all misses were STT
 mishearing "Timer".
 
+**Timer hint for the brain.** If the parser passes a spoken sentence on but it
+mentions "Timer"/"Eieruhr" or a duration ("twelve minutes", not a time of
+day), the assistant appends `locale.timer_hinweis` to it: if a kitchen timer
+is meant, use `kuechentimer`; only that one rings in the house, a cron job
+(OpenClaw's `automations`) only shows up in the chat. Applies to the first
+turn, follow-ups and phone satellites; chat messages never get it, since
+someone writing in the chat may be anywhere and a chat reminder is the right
+thing there. Without the hint the brain picked `automations` for a timer
+question or a "let me know" sentence every time, and still said "the timer is
+running": `automations` is described in OpenClaw's system prompt, the kitchen
+timer sits behind `tool_search`. Deliberately not a rule in `AGENTS.md`: it
+would apply to the chat too. Measured with `tools/timer_werkzeug_test.py`: 6/12
+without, 18/18 with the hint (non-cooking reminders stayed with `automations`).
+Weak spot: an ambiguous duration ("…for ten minutes", a misheard mute command)
+becomes a kitchen timer.
+
 ## OpenClaw Integration
 
 ### Pronunciation list (optional, `aussprache:`)
@@ -1467,12 +1483,6 @@ Some 🎤 messages carry a line with `arousal` / `valence` / `dominance` values 
 Some 🎤 messages carry a **[recording hint …]** block: the wake word is missing from the transcript and the speaker is not known. That is evidence, not an order to stay silent — usually it was a false trigger (TV, radio, a conversation in the room), sometimes a real call with a misheard wake word. Decide on the content: if the text is clearly addressed to you, answer normally; otherwise reply with exactly `NO_REPLY` — the channel then stays silent.
 
 After a reply the microphone listens for a follow-up for a few seconds. If your reply leaves nothing open (a confirmation like "the light is on", "the music is playing", no question, no offer), end it with the word `NO_FOLLOWUP`: the assistant removes it before speaking and posting, and no follow-up window opens. The voice instruction that accompanies every voice turn says so; without a rule like this the window stayed open even after "I like this song". If nobody speaks after the beep, the window closes after 10 s instead of running to the 30 s cap. The assistant's own beep does not count as an answer: it reaches the microphone and looked like a short word to the VAD, so the window closed after 2 s of silence before anyone could reply. If a recording is too sparse for the STT when the silence ends it, the assistant keeps listening instead. Two more cases open no window or drop it. If an announcement from `voice_speak_text` is still waiting (you said "I'll tell you the result shortly" and sent it during the turn), the announcement plays first and no follow-up opens: otherwise the window listened to the room while the announcement waited, and the STT turned near-silence into a sentence nobody said. And a follow-up recording that is both quiet (peak below `_FOLLOWUP_LEISE_SPITZE`, 2500) and from a voice the speaker check measured as `unbekannt` is dropped instead of sent to the brain. Neither condition alone is enough: short genuine answers ("yes", "monitor on") often score as unknown, but they are loud. Measured over 83 follow-ups: 7 quiet unknown ones, all TV, background or STT hallucination; the quietest genuine answers were all recognised. The peak is gain-dependent, so measure again for other hardware; phone satellites are exempt. Without speaker verification (`ausgefallen`, `nicht_eingerichtet`) nothing is dropped.
-
-### Kitchen timer
-
-"Set a timer", "the pizza needs twelve minutes, let me know", "set the clock to nine minutes": that is always the kitchen timer (`kuechentimer` from the actuator MCP server; the brain finds it via `tool_search`). Only that one rings in the kitchen and shows on the displays. Never use OpenClaw's own `automations`/cron for it: their expiry only shows up in the chat, the kitchen stays silent. A reminder about something other than cooking or baking ("remind me to call") stays with `automations`.
-
-Without this rule the brain picked `automations` for a timer question or a "let me know" sentence every time, and still said "the timer is running". `automations` is described in OpenClaw's system prompt, while the kitchen timer sits behind `tool_search`. Measured with `tools/timer_werkzeug_test.py`: 6/12 without the rule, 12/12 with it, and a non-cooking reminder still went to `automations` (3/3).
 
 ### Voice & speaking rate
 

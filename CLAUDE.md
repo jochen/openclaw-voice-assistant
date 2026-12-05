@@ -487,6 +487,17 @@ Argus jede Zeile melden würde. Senken in dieser Installation: tabletviewer
 (CDP-Overlay, ohne Ton, Schirm an, solange ein Timer läuft). Tests:
 `tests/test_kuechentimer.py`, `tests/test_timer_parser.py`.
 
+**Timer-Hinweis an den Brain (`locale.timer_hinweis`, seit 2026-12-05).**
+Anlass 2026-12-04: „Gaston? Ja. Setz noch mal einen Timer …“ ging an den
+Brain, der stellte einen Cron-Job (`automations`), dessen Ablauf nur in
+Telegram stand. Sätze, die nach Timer klingen
+(`timer_parser.timer_hinweis`: „Timer“/„Eieruhr“ oder Dauer, keine Uhrzeit),
+bekommen am Brain-Weg einen Hinweis mit dem Werkzeugnamen, auch im Follow-up
+und am Handy (Jochen). Bewusst nicht in der AGENTS.md: dort gälte es auch im
+Chat, und wer schreibt, kann unterwegs sein. **Änderungen nur gegen
+`tools/timer_werkzeug_test.py`** (echte Werkzeuge, räumt ab, Probe-Sessions
+statt Incognito; Messreihe im Docstring): ohne 6/12, mit Hinweis 18/18.
+
 ### Handy als Satellit (`satelliten:`, seit 2026-10-13, Branch `feature/ava-satellit`)
 
 Jochens Idee: in der Badewanne kein Mikro, das Handy ist aber dabei. Die App
