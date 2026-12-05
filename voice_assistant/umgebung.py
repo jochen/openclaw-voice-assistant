@@ -76,6 +76,11 @@ class Urteil:
         }
 
 
+def ist_laut(gleitend: float | None, ruhe: float | None, laut_faktor: float) -> bool:
+    """Raum laut? Dieselbe Grenze wie fürs Wakewort (``entscheide``)."""
+    return bool(gleitend and ruhe and gleitend >= laut_faktor * ruhe)
+
+
 def entscheide(
     hits: int,
     wake_rms: float,
@@ -87,7 +92,7 @@ def entscheide(
     scharf: bool = True,
 ) -> Urteil:
     """Die Regel ohne Zustand, damit sie sich testen und nachspielen lässt."""
-    laut = bool(gleitend and ruhe and gleitend >= laut_faktor * ruhe)
+    laut = ist_laut(gleitend, ruhe, laut_faktor)
     nah = bool(gleitend and wake_rms >= nah_faktor * gleitend)
     ok = (not scharf) or (not laut) or nah or hits >= streng_min_hits
     return Urteil(ok, laut, nah, gleitend, ruhe, wake_rms, hits)

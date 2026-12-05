@@ -15,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from voice_assistant.umgebung import Umgebungspegel, entscheide  # noqa: E402
+from voice_assistant.umgebung import Umgebungspegel, entscheide, ist_laut  # noqa: E402
 
 REGEL = dict(laut_faktor=4.0, streng_min_hits=4, nah_faktor=6.0)
 
@@ -48,6 +48,23 @@ class RegelTest(unittest.TestCase):
         u = entscheide(2, 665, gleitend=468, ruhe=27, scharf=False, **REGEL)
         self.assertTrue(u.laut)
         self.assertTrue(u.ok)
+
+
+class FollowupLaermTest(unittest.TestCase):
+    """Follow-up entfällt im lauten Raum (followup_im_laerm: false)."""
+
+    def test_fablab_abend_laut(self):
+        # 2026-11-27: Ruhe 87, Raum 960–4026, Follow-ups voller Gerede
+        self.assertTrue(ist_laut(960.7, 87.2, 4.0))
+        self.assertTrue(ist_laut(4026.1, 87.2, 4.0))
+
+    def test_fablab_ruhiger_nachmittag(self):
+        # 2026-11-21: Raum 92–102, echte Dialoge
+        self.assertFalse(ist_laut(102.3, 87.2, 4.0))
+
+    def test_ohne_messung_nie_laut(self):
+        self.assertFalse(ist_laut(None, 87.2, 4.0))
+        self.assertFalse(ist_laut(960.7, None, 4.0))
 
 
 def _ton(rms: float, sec: float, rate: int = 16000) -> np.ndarray:

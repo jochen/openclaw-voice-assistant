@@ -600,9 +600,16 @@ class UmgebungConfig:
 
     enabled=False: ohne den Block wird nichts gemessen. scharf=False misst und
     loggt nur (wake_events.log, Feld ``umgebung``), ohne zu blocken.
+
+    followup_im_laerm=False: ist der Raum vor dem Ruf laut (gleiche Regel,
+    ``laut_faktor`` × Ruhe), entfällt das Follow-up-Fenster (seit 2026-12-05,
+    Fablab: am 2026-11-27 nahmen Follow-ups das Gerede im Raum auf und
+    schickten es an den Brain). Unabhängig von ``scharf``. Satelliten nicht
+    betroffen (eigenes Mikro).
     """
     enabled: bool = False
     scharf: bool = True
+    followup_im_laerm: bool = True
     laut_faktor: float = 4.0
     streng_min_hits: int = 4
     nah_faktor: float = 6.0
@@ -1273,6 +1280,7 @@ def _parse_profile(name: str, raw: dict[str, Any]) -> Profile:
     umgebung = UmgebungConfig(
         enabled=bool(um_raw.get("enabled", _dum.enabled)),
         scharf=bool(um_raw.get("scharf", _dum.scharf)),
+        followup_im_laerm=bool(um_raw.get("followup_im_laerm", _dum.followup_im_laerm)),
         laut_faktor=float(um_raw.get("laut_faktor", _dum.laut_faktor)),
         streng_min_hits=int(um_raw.get("streng_min_hits", _dum.streng_min_hits)),
         nah_faktor=float(um_raw.get("nah_faktor", _dum.nah_faktor)),

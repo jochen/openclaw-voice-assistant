@@ -1219,7 +1219,8 @@ def run() -> None:
         print(f"🔊 Umgebungspegel {'scharf' if _um_cfg.scharf else 'nur messen'}: "
               f"laut ab {_um_cfg.laut_faktor:g}× Ruhe → ≥{_um_cfg.streng_min_hits} Frames, "
               f"außer Wakewort ≥{_um_cfg.nah_faktor:g}× Raum "
-              f"(Ruhe bisher: {umgebung_pegel.ruhe() or 'noch nicht gelernt'})")
+              f"(Ruhe bisher: {umgebung_pegel.ruhe() or 'noch nicht gelernt'})"
+              f"{'' if _um_cfg.followup_im_laerm else '; im Lärm kein Follow-up'}")
 
     def _vad_raum() -> float | None:
         """Raumpegel vor dem Ruf (bzw. vor dem letzten Leerlauf) für sprach_vad."""
@@ -3820,6 +3821,17 @@ def run() -> None:
                         # Follow-up nur Rauschen, Qwen machte daraus "Ich bin
                         # ein kleiner Junge.", und die Ansage kam danach.
                         print(f"[{now:.1f}s] 📢 Ansage steht aus — kein Follow-up")
+                        pending_reply_text[0] = None
+                    if (pending_reply_text[0] is not None and umgebung_pegel is not None
+                            and not _um_cfg.followup_im_laerm and not _satelliten_turn()
+                            and _umgebung.ist_laut(_vad_raum(), umgebung_pegel.ruhe(),
+                                                   _um_cfg.laut_faktor)):
+                        # Lauter Raum (Fablab 2026-11-27, Raum 960–4026 bei
+                        # Ruhe 87): das Fenster nahm Gerede auf, der Brain
+                        # bekam "Kein Anschluss unter diesen Nummern". Wer
+                        # noch etwas will, ruft das Wakewort (Jochen).
+                        print(f"[{now:.1f}s] 🔊 Raum laut ({_vad_raum():.0f}, Ruhe "
+                              f"{umgebung_pegel.ruhe():.0f}) — kein Follow-up")
                         pending_reply_text[0] = None
                     if followup_round < MAX_FOLLOWUP_ROUNDS and pending_reply_text[0] is not None:
                         followup_round += 1
