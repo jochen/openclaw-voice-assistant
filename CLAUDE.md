@@ -1639,8 +1639,8 @@ im MemPalace `gaston-voice-assistant/decisions`, 2026-10-24). Daraus: **keine
 Werkzeug-Anleitungen in die Direktive**, die gehören in die
 Werkzeugbeschreibung (OpenClaw lädt sie bei Bedarf, der Name steht immer in
 der Werkzeugliste). **Änderungen an der Direktive nur gegen
-`tools/voice_instruction_test.py`** (Incognito-Sessions, hinterlassen nichts
-im Verlauf; Messreihe im Docstring).
+`tools/voice_instruction_test.py`** (Probe-Sessions, danach samt
+Gedächtnisspuren gelöscht; Incognito hing am 2026-12-04; Messreihe im Docstring).
 
 Die Direktive ist im Mandats-Stil formuliert (Ziel/Blickweise statt
 Einzelregeln): gesprochene Antwort in Fließtext, Zahlen/Daten ausgeschrieben,

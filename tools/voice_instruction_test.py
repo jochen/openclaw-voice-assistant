@@ -9,14 +9,15 @@ A = Anweisung im Stand von --alt-rev, angehängt ans Transkript (der Weg bis
     Systemprompt des Turns, nicht im Verlauf). C = die aktuelle Anweisung, aber
     angehängt wie A: trennt die Wirkung des Orts von der des Wortlauts.
     D = B plus die kurze Erinnerung je Turn im input (der Weg im Betrieb). Jeder Satz läuft je Variante
-    --runden mal, jeweils in einer frischen Incognito-Session
-    (agent:main:dashboard:incognito-…): nichts davon landet im Verlauf, im
-    Gedächtnis-Index oder als Codex-Rollout — sonst verschmutzte die Messung
-    genau das, was der neue Weg sauber halten soll. Geprüft 2026-10-24: eine
-    solche Session lässt sich über /v1/responses anlegen und hinterlässt
-    nichts in openclaw-agent.sqlite.
+    --runden mal, jeweils in einer frischen Session agent:main:probe:vitest-<id>,
+    die danach samt Gedächtnisspuren und Lösch-Archiv entfernt wird
+    (session_loeschen) — sonst verschmutzte die Messung genau das, was der
+    neue Weg sauber halten soll. Bis 2026-12-05 waren es Incognito-Sessions
+    (agent:main:dashboard:incognito-…); die hingen am 2026-12-04 still (kein
+    Modellaufruf, später keine Log-Zeile), während Telegram und Probe-Sessions
+    sofort antworteten. Die Messreihe unten lief noch mit Incognito.
 
-Folge: die Werkzeug-Aufrufe sind nicht im Rollout nachlesbar. Was zählt, geht
+Die Werkzeug-Aufrufe werden nicht aus der Session gelesen. Was zählt, geht
 über unseren eigenen Sprech-Server und steht im Journal des Assistenten:
 voice_speak_text ("[speak-server] queued:") und voice_enroll_speaker
 ("Speaker enrolled:"). Die Sätze laufen deshalb nacheinander, das Zeitfenster
@@ -82,6 +83,8 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import glob
+import os
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -97,6 +100,7 @@ from voice_assistant.config import (  # noqa: E402
 from voice_assistant.services import openclaw  # noqa: E402
 
 URL = "http://127.0.0.1:18789/v1/responses"
+SESSIONS = Path.home() / ".openclaw" / "agents" / "main" / "sessions"
 
 # (id, Sprecher, Satz, Erwartungen). Harmlos gewählt: nichts schaltet, nichts
 # wird gespeichert. "no_followup": True/False = bewertet, None = nur gezählt.
@@ -145,9 +149,31 @@ def journal(seit: datetime, bis: datetime) -> list[str]:
     return out.splitlines()
 
 
+def session_loeschen(session: str) -> None:
+    """Session, ihre Gedächtnisspuren und das Lösch-Archiv entfernen."""
+    out = subprocess.run(["openclaw", "sessions", "delete", session, "--agent", "main", "--yes"],
+                         capture_output=True, text=True, timeout=120).stdout
+    subprocess.run(["openclaw", "memory", "forget", "--agent", "main", "--session", session],
+                   capture_output=True, timeout=180)
+    for z in out.splitlines():
+        if z.startswith("Archived transcript: "):
+            pfad = z.split(": ", 1)[1].strip()
+            if pfad.startswith(str(SESSIONS)) and ".deleted." in pfad:
+                for f in glob.glob(pfad):
+                    os.remove(f)
+
+
 def senden(token: str, text: str, sprecher: str, anweisung: str,
            instructions_feld: bool, erinnerung: str = "") -> tuple[str | None, dict, float]:
-    session = f"agent:main:dashboard:incognito-vitest-{uuid.uuid4().hex[:12]}"
+    session = f"agent:main:probe:vitest-{uuid.uuid4().hex[:12]}"
+    try:
+        return _senden(token, session, text, sprecher, anweisung, instructions_feld, erinnerung)
+    finally:
+        session_loeschen(session)
+
+
+def _senden(token: str, session: str, text: str, sprecher: str, anweisung: str,
+            instructions_feld: bool, erinnerung: str) -> tuple[str | None, dict, float]:
     body = openclaw._payload(f"🎤 [Sprecher: {sprecher}] {text}", session,
                              anweisung, instructions_feld, erinnerung)
     req = urllib.request.Request(

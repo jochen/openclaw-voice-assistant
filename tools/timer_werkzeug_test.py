@@ -21,7 +21,7 @@ nahm er mal das eine, mal das andere.
 
 Jeder Satz läuft in einer frischen Session ``agent:main:probe:<id>``, die
 danach gelöscht wird (``openclaw sessions delete``, ``memory forget``, Archiv
-weg). Nicht Incognito wie tools/voice_instruction_test.py: am 2026-12-04
+weg). Nicht Incognito: am 2026-12-04
 hingen Incognito-Sessions still (kein Modellaufruf, später keine Log-Zeile),
 normale Sessions antworteten in 3 s.
 Ausgewertet ohne Modell:
@@ -72,9 +72,7 @@ Messreihe (deepseek-v41-flash-1017, Sprecher petra, je Satz 3 Läufe)
 from __future__ import annotations
 
 import argparse
-import glob
 import json
-import os
 import subprocess
 import sys
 import time
@@ -95,7 +93,7 @@ from voice_assistant.config import (  # noqa: E402
 )
 from voice_assistant.services.timer_parser import timer_hinweis  # noqa: E402
 from voice_assistant.services import openclaw  # noqa: E402
-from tools.voice_instruction_test import URL, journal  # noqa: E402
+from tools.voice_instruction_test import URL, journal, session_loeschen  # noqa: E402
 
 TIMER_JSON = Path.home() / ".openclaw" / "workspace" / "timer.json"
 MIKRO_JSON = Path.home() / ".openclaw" / "workspace" / "mikro.json"
@@ -117,9 +115,6 @@ SAETZE = [
      "automations"),
     ("taub", "Gaston, stelle ich für zehn Minuten auf.", None),   # verhörtes "stell dich taub"
 ]
-
-
-SESSIONS = Path.home() / ".openclaw" / "agents" / "main" / "sessions"
 
 
 def senden(token: str, text: str, sprecher: str, hinweis: bool,
@@ -150,20 +145,6 @@ def senden(token: str, text: str, sprecher: str, hinweis: bool,
              for c in o.get("content", [])]
     return (session, "\n".join(t for t in teile if t).strip() or None,
             d.get("usage") or {}, time.time() - t0)
-
-
-def session_loeschen(session: str) -> None:
-    """Session, ihre Gedächtnisspuren und das Lösch-Archiv entfernen."""
-    out = subprocess.run(["openclaw", "sessions", "delete", session, "--agent", "main", "--yes"],
-                         capture_output=True, text=True, timeout=120).stdout
-    subprocess.run(["openclaw", "memory", "forget", "--agent", "main", "--session", session],
-                   capture_output=True, timeout=180)
-    for z in out.splitlines():
-        if z.startswith("Archived transcript: "):
-            pfad = z.split(": ", 1)[1].strip()
-            if pfad.startswith(str(SESSIONS)) and ".deleted." in pfad:
-                for f in glob.glob(pfad):
-                    os.remove(f)
 
 
 def timer_laufen() -> list:
