@@ -3544,12 +3544,23 @@ def run() -> None:
                             geraet = (hinweis_fuer(audio_source.aktiv, profile.satelliten,
                                                    profile.locale)
                                       if _satelliten_turn() else "")
+                            anrede_gegeben = bool(hinweis) and unklar_an_brain is None
                             if geraet:
                                 hinweis = f"{hinweis}\n\n{geraet}" if hinweis else geraet
+                            # Küchentimer-Hinweis (locale.timer_hinweis): nur
+                            # Sprache, auch Follow-up und Handy; im Chat nicht.
+                            timer_hw = (kuechentimer is not None
+                                        and bool(profile.locale.timer_hinweis)
+                                        and timer_parser.timer_hinweis(text))
+                            if timer_hw:
+                                hinweis = (f"{hinweis}\n\n{profile.locale.timer_hinweis}"
+                                           if hinweis else profile.locale.timer_hinweis)
+                                print(f"[{now:.1f}s] ⏲️  Klingt nach Timer → Küchentimer-Hinweis an den Brain")
                             _log_outcome("brain", transcript=text,
                                          **({"gewohnheit": gewohnheit.id} if gewohnheit is not None
                                             else {"unklar_an_brain": True} if unklar_an_brain
-                                            else {"anrede_hinweis": True} if hinweis else {}))
+                                            else {"anrede_hinweis": True} if anrede_gegeben else {}),
+                                         **({"timer_hinweis": True} if timer_hw else {}))
                             # Sprecher-Stimme sofort setzen (async Laden im Hintergrund).
                             # last_speaker nur bei positiver ID überschreiben — ein
                             # nicht zuordenbarer Kurz-Follow-up (spk=None) soll den

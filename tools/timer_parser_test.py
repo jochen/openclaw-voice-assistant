@@ -59,6 +59,11 @@ Messreihe (Aufnahmen 2026-10-10: Jochen, 54 Sätze, flüssig gesprochen)
                 einen neuen FALSCH-Fall ab (26 Wörter über einen
                 Aufnahme-Timer, vorher nur zufällig am "Gaston?" gescheitert);
                 längster echter Befehl bisher 13 Wörter.
+    2026-12-05  "ein Timer für die Nudeln mit acht Minuten und einer für die
+                Soße mit fünf" war EIN Nudel-Timer mit 13 min (Dauern
+                addiert). Jetzt: "und ein/eine/einen/einer" (nicht vor
+                halbe/Minute/…) -> None. Vorlagen 58/0/0 (+1), Aufnahmen
+                unverändert, gegen 8241 Sätze 0 Unterschiede.
 """
 
 from __future__ import annotations

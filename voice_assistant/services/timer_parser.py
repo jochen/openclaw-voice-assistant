@@ -88,6 +88,10 @@ _MAX_WOERTER = 18
 _NOCH = re.compile(r"\bnoch\b(?!\s+(?:mal|einmal)\b)")
 _NOCH_EINER = re.compile(r"\bnoch\s+(?:ein|einen)\s+(?:\w+\s+)?\w*timer\b")
 _SATZ = re.compile(r"[^.?!]*[.?!]?")
+# zweiter Timer im selben Satz ("… und einer für die Soße mit fünf Minuten"):
+# _dauer würde beide Dauern addieren
+_ZWEITER = re.compile(r"\bund\s+(?:noch\s+)?(?:ein|eine|einen|einer)\b"
+                      r"(?!\s+(?:halbe|halben|viertel|minute|sekunde|stunde)\b)")
 
 
 def _timer_satz_fragt(text: str) -> bool:
@@ -231,6 +235,22 @@ def schluessel(name: str | None) -> str | None:
     return w
 
 
+def timer_hinweis(text: str) -> bool:
+    """Klingt der Satz nach einem Timer? Weiter als parse(): "Timer"/"Eieruhr"
+    oder eine Dauer mit Einheit ("zwölf Minuten"), keine Uhrzeit. Entscheidet
+    nichts, nur ob der Brain den Küchentimer-Hinweis bekommt
+    (locale.timer_hinweis). Anlass 2026-12-04: der Brain nahm für Timer-Sätze
+    oft automations (Cron, meldet sich nur im Chat)."""
+    toks = _TOKEN.findall(text.lower())
+    if any("timer" in t or t == "eieruhr" for t in toks):
+        return True
+    # "die Uhr auf neun Minuten" ist keine Uhrzeit, "um 10 Uhr" schon
+    toks = [t for i, t in enumerate(toks)
+            if t != "uhr" or (i > 0 and _zahl(toks[i - 1]) is not None)]
+    d = _dauer(toks)
+    return d is not None and d is not False and d > 0
+
+
 def parse(text: str) -> TimerBefehl | None:
     s = text.lower()
     toks = _TOKEN.findall(s)
@@ -256,6 +276,8 @@ def parse(text: str) -> TimerBefehl | None:
         return None                     # Frage mit Zeitangabe — nicht raten
     if _NOCH_EINER.search(s) and name is None:
         return None                     # zweiter Timer ohne Namen — Brain fragt nach
+    if _ZWEITER.search(s):
+        return None                     # zwei Timer in einem Satz — Brain
     if _VERLAENGER.search(s):
         return TimerBefehl(VERLAENGERN, anzeige, dauer)
     if _NOCH.search(s):

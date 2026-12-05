@@ -9,6 +9,7 @@ import unittest
 
 from voice_assistant.services.timer_parser import (
     ABFRAGEN, ALLE, KLINGELN, LOESCHEN, NOCH, STELLEN, VERLAENGERN, parse, schluessel,
+    timer_hinweis,
 )
 
 _VORLAGEN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -126,6 +127,37 @@ class LiveTest(unittest.TestCase):
             "Sendungen immer verschieben sollten, die auf jeden Fall 10 Minuten danach "
             "auch noch aufnehmen."))
 
+
+
+class ZweiterTimerTest(unittest.TestCase):
+    def test_zwei_timer_in_einem_satz_geht_an_den_brain(self):
+        # vorher: ein Nudel-Timer mit 13 Minuten (beide Dauern addiert)
+        self.assertIsNone(parse("Gaston, ein Timer für die Nudeln mit acht Minuten "
+                                "und einer für die Soße mit fünf Minuten."))
+
+    def test_und_eine_halbe_bleibt_eine_dauer(self):
+        b = parse("Gaston, stell einen Timer auf eine Stunde und eine halbe Minute.")
+        self.assertIsNotNone(b)
+        self.assertEqual(b.dauer_s, 3630)
+
+
+class TimerHinweisTest(unittest.TestCase):
+    """Wann der Brain den Küchentimer-Hinweis bekommt (locale.timer_hinweis)."""
+
+    def test_springt_an(self):
+        for t in ("Gaston, kannst du mir einen Timer auf zehn Minuten stellen?",
+                  "Gaston, die Pizza muss zwölf Minuten in den Ofen, sag mir dann Bescheid.",
+                  "Gaston, stell mir bitte die Uhr auf neun Minuten.",
+                  "Mit neun Minuten.",
+                  "Gaston, was ist mit dem Timer?"):
+            self.assertTrue(timer_hinweis(t), t)
+
+    def test_springt_nicht_an(self):
+        for t in ("Gaston, wie spät ist es?",
+                  "Gaston, weck mich um 7 Uhr.",
+                  "Gaston, mach das Licht an.",
+                  "Gaston, wie lange dauert die Fahrt nach Nürnberg?"):
+            self.assertFalse(timer_hinweis(t), t)
 
 if __name__ == "__main__":
     unittest.main()

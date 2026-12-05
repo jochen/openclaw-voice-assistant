@@ -219,6 +219,19 @@ _DEFAULT_GEWOHNHEIT_HINWEIS = (
     "steht mit Absicht anders.]"
 )
 
+# Brain-Turns per Sprache, die nach Timer klingen (timer_parser.timer_hinweis),
+# auch im Follow-up und am Handy. Anlass 2026-12-04: "Setz noch mal einen Timer
+# mit zehn Minuten" -> der Brain stellte einen Cron-Job (automations), dessen
+# Ablauf nur im Chat stand. Gemessen mit tools/timer_werkzeug_test.py. Bewusst
+# hier und nicht in der AGENTS.md: im Chat kann man sonstwo sein.
+_DEFAULT_TIMER_HINWEIS = (
+    "[Hinweis zur Aufnahme: Der Satz nennt einen Timer oder eine Dauer. Ist ein "
+    "Küchentimer gemeint (Kochen, Backen, \"sag mir in … Bescheid\"), nimm das "
+    "Werkzeug gaston-aktuator__kuechentimer: nur der klingelt im Haus und steht "
+    "auf den Anzeigen. Ein Cron-Job über automations meldet sich nur im Chat, im "
+    "Haus bliebe es still. Eine Erinnerung an etwas anderes bleibt bei automations.]"
+)
+
 # Handy-Turns (audio/satellit.py): Gaston erfährt sonst nicht, dass die Eingabe
 # vom persönlichen Gerät kam. Nur ein Beleg dafür, wem das Gerät gehört; der
 # [Sprecher: …] bleibt das Ergebnis der Messung.
@@ -252,6 +265,7 @@ class LocaleConfig:
     gewohnheit_hinweis: str = _DEFAULT_GEWOHNHEIT_HINWEIS
     satellit_hinweis: str = _DEFAULT_SATELLIT_HINWEIS
     satellit_musik_hinweis: str = _DEFAULT_SATELLIT_MUSIK_HINWEIS
+    timer_hinweis: str = _DEFAULT_TIMER_HINWEIS
     thinking_phrases: list = field(default_factory=lambda: [
         "Einen Moment bitte.",
         "Ich schaue kurz nach.",
@@ -1370,6 +1384,7 @@ def _parse_profile(name: str, raw: dict[str, Any]) -> Profile:
         satellit_unklar_hinweis=str(locale_raw.get("satellit_unklar_hinweis",
                                                    _dloc.satellit_unklar_hinweis)),
         gewohnheit_hinweis=str(locale_raw.get("gewohnheit_hinweis", _dloc.gewohnheit_hinweis)),
+        timer_hinweis=str(locale_raw.get("timer_hinweis", _dloc.timer_hinweis)),
         thinking_phrases=list(locale_raw.get("thinking_phrases", _dloc.thinking_phrases)),
     )
 
