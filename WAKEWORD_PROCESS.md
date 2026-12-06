@@ -5,6 +5,14 @@ wurde, Runde für Runde, mit allen Zahlen. **Wie man nachtrainiert** (Ablauf,
 Befehle, Fallen) steht in `WAKEWORD_TRAINING.de.md` (englisch `WAKEWORD_TRAINING.md`); diese Datei ist der Beleg
 dazu und wächst nach unten.
 
+## Stand (2026-12-06)
+
+- **Bilanz 13.11.–06.12.:** 1 Fehltrigger in 121 Triggern (Ohr/Transkript),
+  Schranke verwarf 38, alle zu Recht. Engpass ist jetzt der Recall (~28 Rufe
+  wiederholt). Pegel-Gate 400 → 200. voll4 gegen l2 auf frischen Clips: kein
+  Recall-Gewinn, nur weniger Auslöser auf Nicht-Rufen → nicht live.
+  Abschnitt „Bilanz 13.11.–06.12. und voll4 gegen l2“.
+
 ## Stand (2026-11-13)
 
 - **Live: R7 voll l2 (seit 2026-10-31 18:08), Woche ausgewertet, bleibt.**
@@ -1891,3 +1899,36 @@ je 80-ms-Frame (60 s Rauschen, gaston gegen voll4). Gegenprobe: Köpfe a und b
 aus derselben Datei sind bitgleich; zwei frisch geladene Instanzen weichen in
 den Aufwärm-Frames um bis 1,5e-4 voneinander ab, auch ohne Ensemble. Live
 geschaltet ist nichts, das Bundle bleibt voll l2.
+
+### Bilanz 13.11.–06.12. und voll4 gegen l2 auf frischen Clips (2026-12-06)
+
+Live: R7 voll l2, Anfangs-Schranke −6,5, Pegel-Gate 400. Ohr-Review
+`bilanz_2026-12-06` (60 Urteile): 121 Trigger, davon **1 kein Ruf** (Jochens
+eigene Stimme, Anfang −5,3), die übrigen echte Rufe (11 gehört, Rest nach
+Qwen-Transkript der Folgeaufnahme) — 0,04 Fehltrigger/Tag. Die Schranke
+verwarf seit 22.11. 38, alle zu Recht. Etwa 28 Rufe brauchten eine
+Wiederholung (Selbst-Labels), meist `min_hits`/`min_peak`.
+
+**Pegel-Gate 400 → 200** (Jochen): von 105 `min_rms`-Near-Misses hätte die
+Schranke 95 verworfen; die 10 übrigen waren nach Ohr 8 echte Rufe (leise
+Nachtrufe, RMS 224–399) und 2 kein Ruf. Begründung im Docstring von
+`tools/wake_rms_replay.py`.
+
+**voll4 gegen l2**, gepaart auf allen archivierten Wake-/Near-Miss-Clips
+seit 13.11. 21:50 (nach dem R7-Training, also frisch), Scorer aus
+`wakeword_studio/scoring.py` (Skript im Scratchpad, nicht im Repo):
+
+| | Clips | l2 löst aus | voll4 löst aus |
+|---|---|---|---|
+| echte Rufe (Ohr, Selbst-Label, Trigger nach Transkript) | 165 | 158 | 156 |
+| kein Ruf nach Ohr | 61 | 61 | 49 |
+| übrige Near-Misses (STT-Label oder ohne) | 1434 | 594 | 497 |
+
+Bei den Rufen unterscheiden sich 6: 2 nur voll4, 4 nur l2 (McNemar nicht
+signifikant). voll4 ist also **vorsichtiger**: etwa ein Fünftel weniger
+Auslöser auf Nicht-Rufen, bei den Rufen kein Gewinn. Genau die Fehltrigger
+fängt aber seit 2026-11-08 die Schranke ab; der Engpass ist der Recall.
+**Deshalb voll4 nicht live** (Vorschlag an Jochen). Grenze der Messung: der
+Clip-Scorer ist großzügiger als live (keine `min_peak_short`-Stufe, mehrere
+Frame-Lagen): von 44 live verpassten Rufen löst l2 offline 37 aus. Für eine
+Recall-Frage taugt er deshalb nur als grober Vergleich.
