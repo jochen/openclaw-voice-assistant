@@ -1974,3 +1974,41 @@ Die l2-Zahlen auf `val_frueher` und `val_vorrunde` sind dieselben wie in der
 R7-Ergebnistabelle (121, 13, 19, 12, 105, 7, 0): die Messung ist
 reproduzierbar. Training erst nach dem Umbau der Fablab-GPU, Schranke vorher
 mit Jochen.
+
+## Nachtraining Runde 8 — Schranke, formuliert VOR dem Training (2026-12-06)
+
+Jochen hat den Entwurf angenommen („hört sich gut an, kann ich so aber nicht
+wirklich beurteilen“) und die Wahl der Rezepte an Claude gegeben. Ziel der
+Runde ist Recall, daher verlangt die erste Zeile einen Gewinn, die übrigen
+nur, dass nichts schlechter wird.
+
+| Validierung | l2 (Vorher) | Kandidat muss |
+|---|---|---|
+| **echte Rufe neue Val-Tage `val/positive` (58)** | 50 | **≥ 52** |
+| echte Rufe R7-Val `val_vorrunde/positive` (115) | 105 | ≥ 103 |
+| echte Rufe R5-Val `val_frueher/positive` (130) | 121 | ≥ 119 |
+| flüssige Sätze `positive_timer` (27) | 13 | ≥ 12 |
+| Studio-Takes (20) | 19 | ≥ 18 |
+| Fehltrigger R5-Val (16 + 25) | 12 | ≤ 12 |
+| Fehltrigger R7-Val `val_vorrunde/negative` (14) | 7 | ≤ 8 |
+| Geräusche (3 + 5) | 5 | ≤ 5 |
+| FP/h generisch (`eval_debounce.py`) | 0,28 | ≤ 0,5 |
+
+Nur gelesen: `val/negative` (l2-Trigger, 21/21), `negative_auto`,
+`positive_zweifel`, `umgelabelt_positiv`, `positive_auto`.
+
++2 bei 58 Rufen liegt nahe an der Streuung zwischen Läufen. Deshalb zählt ein
+Rezept nur, wenn **beide Läufe oder ihr Ensemble** (Score-Mittel, wählt
+nichts aus) die Schranke halten; ein einzelner bestandener Lauf ist kein
+Deploy-Grund. Grenze: der Clip-Scorer ist beim Recall großzügiger als live.
+
+Rezepte (Claude, im Auftrag): je 2 Läufe.
+- **voll**: alles aus `train/` (531 Positive, 769 Negative).
+- **voll_z**: dazu die 44 per Ohr gelabelten Rufe aus `val/positive_zweifel`
+  (STT hört im 1,8-s-Schnitt kein Gaston). Grund: der Engpass sind leise,
+  schwierige Rufe, und genau die filtert die Zweifel-Regel heraus. Die
+  87 Selbst-Labels dort bleiben draußen (ungehört). Für voll_z ist
+  `val/positive_zweifel` nicht mehr ungesehen.
+
+Vor dem Training: Ohr-Stichprobe der 433 neuen Auto-Negativen (Jochen).
+Trainiert wird erst nach dem Umbau der Fablab-GPU.
