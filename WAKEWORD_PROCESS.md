@@ -1932,3 +1932,45 @@ fängt aber seit 2026-11-08 die Schranke ab; der Engpass ist der Recall.
 Clip-Scorer ist großzügiger als live (keine `min_peak_short`-Stufe, mehrere
 Frame-Lagen): von 44 live verpassten Rufen löst l2 offline 37 aus. Für eine
 Recall-Frage taugt er deshalb nur als grober Vergleich.
+
+### Paket Runde 8 (2026-12-06): echte Rufe seit 01.11., Vorrunde R7
+
+`~/wake-pakete/gaston_r8_paket`, `wake_paket bauen --vorrunde gaston_r7_paket
+--neu-ab 20261101`, Seed 20260916, Val-Anteil 0,3. Erste Runde, deren
+Vorrunde selbst mit `bauen` entstand: das Werkzeug brach dabei mit KeyError
+ab (R7 trug kein `val_tage`), und die R5-Val-Tage wären ins Training
+gerutscht. Jetzt bleiben alle eingefrorenen Tage draußen, die Val-Gruppen von
+R5 stehen in `val_frueher/`, die von R7 in `val_vorrunde/`.
+
+| | R7 | R8 |
+|---|---|---|
+| train/positive | 440 | 531 (146 Ohr, 359 Selbst, 26 Timer) |
+| train/negative | 289 | 769 (433 neue Auto-Negative, 189 aus R7, 147 gelabelt) |
+| val/positive (neu) | 115 | 58 |
+| val/negative (neu, l2-Trigger) | 14 | 21 |
+| val/positive_zweifel (nicht trainiert) | 81 | 131 (44 Ohr, 87 Selbst) |
+| Val-Tage neu / Train-Tage neu | 7 / 14 | 10 / 24 |
+
+Vorher-Zahl (`wake_paket messen`, ausgelöst / n), l2 live und voll4
+(Ensemble, nicht live):
+
+| Gruppe | n | l2 | voll4 |
+|---|---|---|---|
+| val_frueher/positive (R5-Rufe) | 130 | 121 | 122 |
+| val_frueher/positive_timer (flüssige Sätze) | 27 | 13 | 16 |
+| val_frueher/positive_studio | 20 | 19 | 18 |
+| val_frueher/negative + negative_auto | 41 | 12 | 9 |
+| val_vorrunde/positive (R7-Rufe) | 115 | 105 | 107 |
+| val_vorrunde/negative | 14 | 7 | 6 |
+| val_vorrunde/negative_geraeusch | 3 | 0 | 0 |
+| val/positive (neue Rufe) | 58 | 50 | 53 |
+| val/negative (l2-Trigger, nach Ohr/Schranke kein Ruf) | 21 | 21 | 18 |
+| val/negative_geraeusch | 5 | 5 | 4 |
+| val/negative_auto | 187 | 99 | 77 |
+| val/positive_zweifel | 131 | 105 | 102 |
+| val_vorrunde/positive_zweifel | 81 | 66 | 63 |
+
+Die l2-Zahlen auf `val_frueher` und `val_vorrunde` sind dieselben wie in der
+R7-Ergebnistabelle (121, 13, 19, 12, 105, 7, 0): die Messung ist
+reproduzierbar. Training erst nach dem Umbau der Fablab-GPU, Schranke vorher
+mit Jochen.

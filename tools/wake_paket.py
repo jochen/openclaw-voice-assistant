@@ -21,7 +21,9 @@ Was ``bauen`` festschreibt
    seit 2026-10-31). Nur so bleibt die Vorher-Zahl des laufenden Modells
    gültig: es hat diese Tage nie gesehen, das neue Modell auch nicht. Clips,
    die seither an diesen Tagen dazugekommen sind, gehen nirgendwohin
-   (``an_vorrunde_val_tagen_ausgelassen`` im Manifest).
+   (``an_vorrunde_val_tagen_ausgelassen`` im Manifest). Die Val-Gruppen
+   noch älterer Runden (``val_vorrunde/`` der Vorrunde) liegen ab R8 in
+   ``val_frueher/``, ihre Tage bleiben ebenso aus dem Training.
 2. NEUE TAGE (ab ``--neu-ab``) werden nach Seed in ganze Tage geteilt,
    Ziel ``--val-anteil``, wie in ``wake_corpus paket`` (gleiche Begründung:
    Wiederholungs-Cluster). Ältere Tage gehen ins Training.
@@ -218,6 +220,20 @@ def _val_umsortieren(wurzel: str, labels: dict[str, dict]) -> list[dict]:
     return out
 
 
+def _eingefrorene_val_tage(vor_manifest: dict) -> set[str]:
+    """Alle Val-Tage der Vorrunde, die eingefroren bleiben.
+
+    Das erste Paket (``wake_corpus paket``) und Pakete ab R8 schreiben
+    ``val_tage``. R6/R7 (``bauen`` vor 2026-12-06) hatten nur
+    ``val_tage_vorrunde`` + ``val_tage_neu``; mit R7 als Vorrunde brach
+    ``bauen`` deshalb mit KeyError ab, und die R5-Val-Tage wären ins Training
+    gerutscht, obwohl v5, R7 und die Messreihe darauf beruhen.
+    """
+    if "val_tage" in vor_manifest:
+        return set(vor_manifest["val_tage"])
+    return set(vor_manifest.get("val_tage_vorrunde") or []) | set(vor_manifest.get("val_tage_neu") or [])
+
+
 def run_bauen(args) -> int:
     from tools.verifier_probe import _split_days
 
@@ -228,7 +244,7 @@ def run_bauen(args) -> int:
         return 1
     with open(os.path.join(vor, "paket_manifest.json"), encoding="utf-8") as fh:
         vor_manifest = json.load(fh)
-    vor_val_tage = set(vor_manifest["val_tage"])
+    vor_val_tage = _eingefrorene_val_tage(vor_manifest)
     vor_erstellt = vor_manifest["erstellt"]
 
     korpus = _korpus_dateien()
@@ -260,6 +276,14 @@ def run_bauen(args) -> int:
     #    geändert hat: die kommen in eigene Gruppen (_val_umsortieren).
     shutil.copytree(os.path.join(vor, "val"), os.path.join(ziel, "val_vorrunde"))
     umsortiert = _val_umsortieren(os.path.join(ziel, "val_vorrunde"), labels)
+    #    Val-Gruppen noch älterer Runden bleiben ebenso eingefroren (val_frueher).
+    for alt in ("val_frueher", "val_vorrunde"):
+        q = os.path.join(vor, alt)
+        if os.path.isdir(q):
+            shutil.copytree(q, os.path.join(ziel, "val_frueher"), dirs_exist_ok=True)
+    if os.path.isdir(os.path.join(ziel, "val_frueher")):
+        umsortiert += [{**z, "von": "val_frueher/" + z["von"]}
+                       for z in _val_umsortieren(os.path.join(ziel, "val_frueher"), labels)]
     for z in umsortiert:
         print(f"  val_vorrunde umsortiert: {z['von']} -> {z['nach']} ({z['label']})", flush=True)
 
@@ -373,6 +397,8 @@ def run_bauen(args) -> int:
         "vorrunde": vor, "vorrunde_erstellt": vor_erstellt,
         "seed": args.seed, "val_anteil_ziel": args.val_anteil, "neu_ab": args.neu_ab,
         "val_tage_vorrunde": sorted(vor_val_tage),
+        # alle eingefrorenen Val-Tage dieses Pakets, für die nächste Runde
+        "val_tage": sorted(vor_val_tage | set(neu_val)),
         "val_vorrunde_umsortiert": umsortiert,
         "val_tage_neu": sorted(neu_val), "train_tage_neu": sorted(neu_train),
         "zaehlung": dict(sorted(zaehl.items())),
@@ -392,9 +418,10 @@ def run_bauen(args) -> int:
 def run_messen(args) -> int:
     from wakeword_studio.scoring import BundleScorer
     paket = os.path.expanduser(args.paket)
-    modelle = [os.path.expanduser(m) for m in (args.modell or [wake_wort.aktiv().bundle])]
+    # absolut: tflite scheitert sonst an relativen Modellpfaden im Manifest (Mmap-Fehler)
+    modelle = [os.path.abspath(os.path.expanduser(m)) for m in (args.modell or [wake_wort.aktiv().bundle])]
     gruppen = []
-    for seite in ("val_vorrunde", "val"):
+    for seite in ("val_frueher", "val_vorrunde", "val"):
         wurzel = os.path.join(paket, seite)
         if os.path.isdir(wurzel):
             gruppen += [os.path.join(seite, g) for g in sorted(os.listdir(wurzel))]
