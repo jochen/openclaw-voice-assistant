@@ -2012,3 +2012,11 @@ Rezepte (Claude, im Auftrag): je 2 Läufe.
 
 Vor dem Training: Ohr-Stichprobe der 433 neuen Auto-Negativen (Jochen).
 Trainiert wird erst nach dem Umbau der Fablab-GPU.
+
+Ohr-Stichprobe der Auto-Negativen (2026-12-06 abends): 40 zufällig aus den
+433 neuen (Seed 20261206; 20 min_hits, 16 min_peak, 2 min_rms, 2 umgebung),
+Jochen hat alle gehört: **40 von 40 kein Ruf** („ist eindeutig“). Bei 0/40
+liegt der Anteil echter Rufe unter den 433 mit 95 % unter ~7 %; die Regel
+bleibt, das Paket bleibt unverändert (die 40 tragen jetzt Ohr-Labels,
+`review: r8_auto_2026-12-06`). Damit ist R8 trainingsbereit; es wartet auf
+die Fablab-GPU.
