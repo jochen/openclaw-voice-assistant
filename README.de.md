@@ -630,10 +630,13 @@ ow-venv/bin/python -m tools.wake_rms_replay     # mit Archiv: Recall + Precision
 ```
 
 > **Beispiel, kein Vorgabewert.** Unsere Installation läuft mit
-> `wake_rms_min: 400` (abgeleitet aus 88 echten Rufen + 20 per Ohr geprüften
-> Fehltriggern, leisester echter Ruf bei RMS 336, auf einem ReSpeaker-Mic mit
-> ×4 Gain). Die ersten drei Wochen lief sie mit 300 und wurde dann auf Basis
-> von Messungen erhöht — siehe unten. **Absolute RMS-Werte hängen an deinem
+> `wake_rms_min: 200` auf einem ReSpeaker-Mic mit ×4 Gain. Sie begann bei
+> 300, wurde auf Basis von Messungen auf 400 erhöht (88 echte Rufe + 20 per
+> Ohr geprüfte Fehltrigger, siehe unten) und auf 200 gesenkt, als eine zweite
+> Prüfung nach dem Trigger die Fehltrigger übernahm: bei 400 blockte das Gate
+> dann vor allem leise echte Rufe (8 in drei Wochen, gegen 2 Nicht-Rufe, die
+> die zweite Prüfung durchgelassen hätte). `wake_rms_replay` rechnet diese
+> zweite Prüfung nicht mit. **Absolute RMS-Werte hängen an deinem
 > Mikrofon und deiner Verstärkung.** Übernimmst du unsere Zahl auf andere
 > Hardware, verlierst du entweder alle Rufe (Gain niedriger) oder blockst
 > nichts (Gain höher). Miss deinen eigenen Wert.

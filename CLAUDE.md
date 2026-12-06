@@ -1497,8 +1497,10 @@ Replay spielt die Pegelregel über das Archiv und zeigt, was sie geändert
 hätte — analog zu `endpoint_replay.py` und `actuator_grammar_test.py`. Die
 Rechnung ist in Replay und Live identisch (beide importieren
 `loudest_window_rms` aus `voice_assistant/wake_rms.py`). Messreihe und
-Begründung für den aktuellen Wert (seit 2026-08-22: **400**, davor 300):
-Docstring des Werkzeugs. Bekannte Schwäche: absolute RMS-Werte sind
+Begründung für den aktuellen Wert (seit 2026-12-06: **200**, davor 400 ab
+2026-08-22, davor 300): Docstring des Werkzeugs. **Das Replay rechnet die
+Anfangs-Schranke nicht mit** — mit ihr blockte 400 vor allem leise echte Rufe
+(13.11.–06.12.: 8 Rufe gegen 2 Nicht-Rufe, nach Ohr). Bekannte Schwäche: absolute RMS-Werte sind
 gain-abhängig (ReSpeaker ×4) — ändert sich Hardware/Gain, verschiebt sich die
 Skala. Zweite, am 2026-08-22 sichtbar gewordene Schwäche: **eine absolute
 Schwelle muss zugleich für den leisen Morgen und den lauten Abend passen** —

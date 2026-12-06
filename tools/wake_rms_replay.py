@@ -48,6 +48,19 @@ Warum 400 und nicht 350 oder 450: 350 und 400 kosten denselben einen Ruf, 400
 blockt aber deutlich mehr Fehltrigger; bei 450 kostet es die ersten sechs. 400
 ist der Knick.
 
+2026-12-06: gesenkt auf 200. Seit 2026-11-08 verwirft eine zweite Stufe nach
+dem Trigger (wake_pruefung, Anfangs-Maß) die Fehltrigger, gegen die dieses
+Gate gebaut wurde. **Dieses Werkzeug rechnet die Schranke NICHT mit** — es
+zählt jeden geblockten Fehltrigger als Gewinn, auch wenn die Schranke ihn
+ohnehin verworfen hätte. Nachgerechnet (Anfangs-Maß mit
+``wake_pruefung.anfang_mass`` auf jedem min_rms-Near-Miss, 13.11.–06.12.):
+105 geblockt, 95 hätte die Schranke auch verworfen, 10 durchgelassen. Nach Ohr
+8 echte Rufe (leise Nachtrufe, RMS 224–399, Score 0,97–0,99; einer ganz
+verloren) und 2 kein Ruf (RMS 229, 253). Keiner der 10 lag unter 200. Mit
+Schranke ist die Frage also nicht mehr „wie viele Fehltrigger blockt das
+Gate“, sondern „wie viele, die die Schranke durchlässt“ — und das waren 2 in
+gut drei Wochen gegen 8 Rufe.
+
 Labelquellen in dieser Rangfolge (stärkste zuerst)
 --------------------------------------------------
     wake_review.jsonl   ← Jochens Ohr (stärkste Quelle, sticht alles)
