@@ -5,6 +5,14 @@ wurde, Runde für Runde, mit allen Zahlen. **Wie man nachtrainiert** (Ablauf,
 Befehle, Fallen) steht in `WAKEWORD_TRAINING.de.md` (englisch `WAKEWORD_TRAINING.md`); diese Datei ist der Beleg
 dazu und wächst nach unten.
 
+## Stand (2026-12-07)
+
+- **Runde 8 trainiert, kein Rezept hält die Schranke:** alle Kandidaten
+  gewinnen Recall, verfehlen aber FP/h (bis 0,75 statt ≤ 0,5). Nur das
+  Ensemble aller vier Läufe hält jede Zeile (nicht vorab als Regel
+  formuliert). Deploy-Entscheidung offen (Jochen). Abschnitt
+  „Ergebnis Runde 8“.
+
 ## Stand (2026-12-06)
 
 - **Bilanz 13.11.–06.12.:** 1 Fehltrigger in 121 Triggern (Ohr/Transkript),
@@ -2020,3 +2028,40 @@ liegt der Anteil echter Rufe unter den 433 mit 95 % unter ~7 %; die Regel
 bleibt, das Paket bleibt unverändert (die 40 tragen jetzt Ohr-Labels,
 `review: r8_auto_2026-12-06`). Damit ist R8 trainingsbereit; es wartet auf
 die Fablab-GPU.
+
+### Ergebnis Runde 8 (2026-12-07) — kein Rezept hält die Schranke
+
+Trainiert 2026-12-06 23:46 bis 2026-12-07 01:08 im Fablab, nur GPU1 (GPU0
+gehört seit dem Umbau llm2). Gemessen mit `wake_paket messen` (Live-Gate
+0,35 / 2 Frames / Spitze 0,7) und FP/h generisch (3 Frames @0,35, gleiche
+Rechnung wie `train_runde.py`; die Einzelwerte stimmen überein). Ensemble =
+Score-Mittel. **Drei Ensembles verglichen**: je Rezept und alle vier Läufe.
+
+| Validierung | l2 | muss | voll l1 | voll l2 | voll_z l1 | voll_z l2 | Ens voll | Ens voll_z | Ens alle 4 |
+|---|---|---|---|---|---|---|---|---|---|
+| neue Rufe (58) | 50 | ≥ 52 | 55 | 53 | 53 | 57 | 54 | 54 | 54 |
+| R7-Rufe (115) | 105 | ≥ 103 | 110 | 109 | 106 | 112 | 109 | 110 | 109 |
+| R5-Rufe (130) | 121 | ≥ 119 | 123 | 123 | 119 | 123 | 123 | 123 | 122 |
+| Timer (27) | 13 | ≥ 12 | 23 | 21 | 13 | 18 | 21 | 14 | 15 |
+| Studio (20) | 19 | ≥ 18 | 19 | 20 | 20 | 20 | 20 | 20 | 20 |
+| FT R5 (16 + 25) | 12 | ≤ 12 | 10 | 10 | 11 | 9 | 9 | 10 | 8 |
+| FT R7 (14) | 7 | ≤ 8 | 6 | 6 | 7 | **11** | 7 | **9** | 8 |
+| Geräusche (3 + 5) | 5 | ≤ 5 | 5 | 4 | 5 | **6** | 5 | 5 | 4 |
+| FP/h | 0,28 | ≤ 0,5 | **0,75** | **0,56** | 0,37 | **0,75** | **0,75** | **0,75** | 0,47 |
+
+Nur gelesen: `val/negative_auto` (187) l2 99 → 62–80 bei allen Kandidaten;
+`val/positive_zweifel` (131) l2 105 → 103–116 (für voll_z nicht ungesehen).
+
+- **voll**: beide Läufe und das Ensemble verfehlen nur FP/h, alles andere
+  hält, Recall deutlich besser (Timer 13 → 21–23). Nicht bestanden.
+- **voll_z**: l1 hält alles, l2 verfehlt FT R7, Geräusche und FP/h, das
+  Ensemble FT R7 und FP/h. Nach der Regel nicht bestanden; l1 allein wäre
+  Glückspicken.
+- **Ensemble aller vier** hält jede Zeile (FT R7 genau auf der Grenze 8,
+  FP/h 0,47). Es wählt nichts aus, stand aber **nicht** in der vorab
+  formulierten Regel (die sprach von einem Rezept) und ist eines von drei
+  verglichenen Ensembles. Ein Kandidat, kein Ergebnis.
+
+Recall gewinnt jeder Kandidat; was alle verfehlt, ist FP/h auf dem
+generischen Set (0,28 → 0,37–0,75). Entscheidung über Deploy oder Live-Versuch:
+Jochen.
