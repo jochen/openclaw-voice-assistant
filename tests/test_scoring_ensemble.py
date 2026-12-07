@@ -14,6 +14,9 @@ from wakeword_studio.scoring import BundleScorer
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GASTON = os.path.join(REPO, "models", "wakewords", "gaston")
+# Ein einzelnes Modell aus dem Live-Bundle; das kann selbst ein Ensemble sein
+# (seit 2026-12-07 gibt es dort kein gaston.tflite mehr).
+EINZEL = sorted(f for f in os.listdir(GASTON) if f.endswith(".tflite"))[0]
 
 
 class EnsembleTest(unittest.TestCase):
@@ -21,7 +24,7 @@ class EnsembleTest(unittest.TestCase):
         d = tempfile.mkdtemp()
         try:
             for n in ("a", "b"):
-                os.symlink(os.path.join(GASTON, "gaston.tflite"), os.path.join(d, f"{n}.tflite"))
+                os.symlink(os.path.join(GASTON, EINZEL), os.path.join(d, f"{n}.tflite"))
             with open(os.path.join(d, "manifest.yaml"), "w") as f:
                 f.write("name: gaston\nmodel: [a.tflite, b.tflite]\nthreshold: 0.35\n"
                         "min_hits: 2\nmin_peak: 0.7\n")
@@ -39,7 +42,7 @@ class EnsembleTest(unittest.TestCase):
         try:
             os.makedirs(os.path.join(d, "x"))
             for p in ("gaston.tflite", os.path.join("x", "gaston.tflite")):
-                os.symlink(os.path.join(GASTON, "gaston.tflite"), os.path.join(d, p))
+                os.symlink(os.path.join(GASTON, EINZEL), os.path.join(d, p))
             with open(os.path.join(d, "manifest.yaml"), "w") as f:
                 f.write("name: gaston\nmodel: [gaston.tflite, x/gaston.tflite]\n")
             with self.assertRaises(ValueError):
@@ -50,7 +53,7 @@ class EnsembleTest(unittest.TestCase):
 
 def _ensemble_bundle(d: str, namen=("a", "b")) -> None:
     for n in namen:
-        os.symlink(os.path.join(GASTON, "gaston.tflite"), os.path.join(d, f"{n}.tflite"))
+        os.symlink(os.path.join(GASTON, EINZEL), os.path.join(d, f"{n}.tflite"))
     liste = ", ".join(f"{n}.tflite" for n in namen)
     with open(os.path.join(d, "manifest.yaml"), "w") as f:
         f.write(f"name: gaston\nmodel: [{liste}]\nthreshold: 0.35\nmin_hits: 2\nmin_peak: 0.7\n")
@@ -102,7 +105,8 @@ class EngineEnsembleTest(unittest.TestCase):
     def test_engine_doppelte_keys_abgelehnt(self):
         d = tempfile.mkdtemp()
         try:
-            _ensemble_bundle(d, ("gaston", "b"))
+            # Schlüssel = Dateiname ohne .tflite, gleich dem eines Live-Modells
+            _ensemble_bundle(d, (EINZEL[:-len(".tflite")], "b"))
             with self.assertRaises(ValueError):
                 OpenWakewordEngine([WakewordConfig(bundle=d), WakewordConfig(bundle="gaston")])
         finally:
