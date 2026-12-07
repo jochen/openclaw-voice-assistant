@@ -241,17 +241,29 @@ class Fern:
         """Kandidaten auf die Karten verteilen, die der Torwart reserviert hat
         (ohne Torwart: die mit genug freiem Speicher)."""
         platz, gruende = [], []
-        for g, frei in self.gpus():
-            if self.torwart:
+        karten = self.gpus()
+        # Erst nur Karten, die schon Platz haben: dort entlädt der Torwart
+        # nichts. Erst wenn keine reicht, eine Karte, für die er ein Modell
+        # entladen müsste (Probelauf 2026-12-07: alle Karten angefragt, der
+        # Torwart entlud qwen4 = "current", obwohl Karte 1 allein reichte).
+        for g, frei in karten:
+            if frei < self.min_frei:
+                gruende.append(f"Karte {g}: {frei} MiB frei")
+            elif not self.torwart:
+                platz.append(g)
+            else:
                 grund = self.reservieren(g)
                 if grund:
                     gruende.append(f"Karte {g}: {grund}")
                 else:
                     platz.append(g)
-            elif frei >= self.min_frei:
-                platz.append(g)
-            else:
-                gruende.append(f"Karte {g}: {frei} MiB frei")
+        if not platz and self.torwart:
+            for g, frei in karten:
+                grund = self.reservieren(g)    # Torwart darf hier entladen
+                if not grund:
+                    platz.append(g)
+                    break
+                gruende.append(f"Karte {g} (mit Entladen): {grund}")
         if not platz:
             raise RuntimeError(f"keine Karte mit {self.min_frei} MiB: " + "; ".join(gruende))
         self.log(f"fern: Karten mit Platz: {platz}")

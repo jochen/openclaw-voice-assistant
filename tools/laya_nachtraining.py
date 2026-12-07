@@ -273,7 +273,8 @@ class Lauf:
                         f"({self.cfg_url_live}/health) — kein Lauf")
             return 2
         log(f"Checkpoint {ck['name']} ist fuer {ck.get('capabilities')}, live {live} -> Nachtraining")
-        if self.a.nur_fern and not self.entprellt(live):
+        # --erzwingen: Probelauf auch für eine schon versuchte Version
+        if self.a.nur_fern and not self.a.erzwingen and not self.entprellt(live):
             return 0
         n = naechste_version(self.a.modelle)
         kandidaten = [(f"aktuator-v{n}{s}", seed) for s, seed in _SEEDS]
@@ -559,8 +560,15 @@ def main() -> int:
     try:
         fcntl.flock(sperre, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        log("laeuft schon")
-        return 1
+        if a.nur_fern:
+            # Der Fern-Timer kommt alle 5 min wieder; kein Fehler.
+            log("laeuft schon — diese Runde aus")
+            return 0
+        # Der Nachtlauf ist der Rueckfall und darf nicht ausfallen, nur weil
+        # der Fern-Timer um 3:00 gerade prueft (2026-12-03 und -07: "laeuft
+        # schon", Unit failed). Warten, bis der andere fertig ist.
+        log("laeuft schon — warte auf den anderen Lauf")
+        fcntl.flock(sperre, fcntl.LOCK_EX)
     lauf = Lauf(a, load_profile())
     try:
         rc = lauf.run()
