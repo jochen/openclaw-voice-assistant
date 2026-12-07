@@ -7,10 +7,10 @@ dazu und wächst nach unten.
 
 ## Stand (2026-12-07)
 
-- **Runde 8 trainiert, kein Rezept hält die Schranke:** alle Kandidaten
+- **Runde 8: Ensemble aller vier Läufe im Live-Versuch seit 2026-12-07** (Jochen), Abbruchregel im Abschnitt „Live-Versuch Ensemble“. Kein Rezept hielt die Schranke: alle Kandidaten
   gewinnen Recall, verfehlen aber FP/h (bis 0,75 statt ≤ 0,5). Nur das
   Ensemble aller vier Läufe hält jede Zeile (nicht vorab als Regel
-  formuliert). Deploy-Entscheidung offen (Jochen). Abschnitt
+  formuliert). Abschnitt
   „Ergebnis Runde 8“.
 
 ## Stand (2026-12-06)
@@ -2065,3 +2065,28 @@ Nur gelesen: `val/negative_auto` (187) l2 99 → 62–80 bei allen Kandidaten;
 Recall gewinnt jeder Kandidat; was alle verfehlt, ist FP/h auf dem
 generischen Set (0,28 → 0,37–0,75). Entscheidung über Deploy oder Live-Versuch:
 Jochen.
+
+### Live-Versuch Ensemble aller vier R8-Läufe (ab 2026-12-07, Jochen)
+
+Jochen: „ja gerne den live-versuch“. Festgelegt **vor** dem Umschalten:
+
+Vergleich l2, `wake_live_bilanz 2026-11-13T21:50 2026-12-07T22:00`
+(25 Tage, Anfangs-Schranke −6,5; Pegel-Gate erst ab 06.12. auf 200):
+
+| je Tag | l2 |
+|---|---|
+| Trigger gesamt (nach Schranke) | 5,3 (132) |
+| Trigger kein Ruf (Ohr, Bilanz 06.12.) | 0,04 (1 in 121) |
+| Near-Miss echter Ruf (Wiederholung nötig) | 1,84 (46) |
+
+- **Abbruch:** 3 oder mehr Trigger, die nach Ohr kein Ruf waren, in den
+  ersten 7 Tagen → l2 zurück. l2 hatte 1 in 25 Tagen; das Ensemble darf
+  mehr, die Schranke fängt den Großteil ab, aber nicht unbegrenzt.
+- **Ziel (Zusatzinformation, keine Bedingung):** weniger Near-Miss echter
+  Ruf je Tag als 1,84, bei gleich vielen echten Rufen im Haus.
+- Gate-Parameter unverändert. Auswertung nach 7 Tagen: frische Triage,
+  Ohr-Review der Trigger ohne klares Transkript, dann `wake_live_bilanz` ab
+  dem Neustart.
+- Rückweg l2: `git checkout 3a45763 --
+  models/wakewords/gaston/{gaston.tflite,gaston.onnx,gaston.onnx.data,manifest.yaml}`,
+  die vier `gaston_r8*.tflite` entfernen, Korpus sichern, Neustart.

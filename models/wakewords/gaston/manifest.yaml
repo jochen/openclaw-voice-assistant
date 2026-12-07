@@ -1,25 +1,14 @@
-# VERSUCH seit 2026-10-31 abends: R7 "voll" Lauf 2 (Fablab, 30k synthetisch +
-# 440 echte Positive / 289 Negative je x10, mit korrigierten Stopp-Labels).
-# Hat die Schranke VERFEHLT (WAKEWORD_PROCESS.md, "Nachtraining Runde 7 —
-# Ergebnis"): Fehltrigger R5-Val 12 statt <= 11; FP/h 0,28 (v5 0,09). Neue
-# Fehltrigger 7/14 statt 14/14, Geraeusche 0/3 statt 3/3. Live-Versuch auf
-# Jochens Entscheidung, Vergleich gegen v5-Woche 24.-31.10. (dort). Gate-
-# Parameter unveraendert. Rueckweg v5: diese Dateien aus Git 42797ef.
+# LIVE-VERSUCH seit 2026-12-07 (Jochen): Ensemble (Score-Mittel) aller vier
+# Laeufe von Runde 8 (Rezepte voll + voll_z, je 2 Laeufe, Fablab GPU1).
+# Kein Rezept hielt die Schranke (FP/h 0,37-0,75 statt <= 0,5); das
+# Ensemble aller vier haelt jede Zeile (FT R7 8 <= 8, FP/h 0,47), war aber
+# nicht vorab als Regel formuliert. WAKEWORD_PROCESS.md, "Ergebnis Runde 8"
+# und "Live-Versuch Ensemble" (Abbruch: >= 3 Ohr-Fehltrigger in 7 Tagen).
+# Gate-Parameter unveraendert. Rueckweg R7 l2: diese Dateien aus Git 3a45763.
 #
-# Gaston-Wakeword — trainiert 2026-10-02 auf ai-stack (Runde 4: 30k synthetisch
-# + 131 echte Rufe + 43 per Ohr belegte Fehltrigger, je x10; Positive vom
-# Paket selbst auf 1,8 s geschnitten, Marker-Rufe je Wakewort-Vorkommen).
-# Schranke VOR dem Training festgelegt (WAKEWORD_PROCESS.md, "Nachtraining
-# Runde 4"), alle vier erfuellt — frische Val-Tage gegen v3: echte Rufe 41/48
-# (v3 37; gepaart 8 Gewinne / 4 Verluste), harte Fehltrigger 17/36 (v3 21),
-# Studio 14/20 (v3 12), FP/h generisch 0,09 (3-Frame @0,35).
-# Vorgaenger v3 (Runde 3, 2026-09-16) liegt in der Git-Historie dieser Dateien.
-# ACHTUNG: die Gate-Parameter unten (min_peak_short/min_peak_single) sind an
-# den Score-Verteilungen des VORGAENGERS geeicht und beim Deploy bewusst
-# unveraendert gelassen (auch bei v4) — ob sie passen, klaert die Betriebsbeobachtung.
 name: gaston
 display: "Gaston"
-model: gaston.tflite
+model: [gaston_r8voll_l1.tflite, gaston_r8voll_l2.tflite, gaston_r8vollz_l1.tflite, gaston_r8vollz_l2.tflite]
 # 0.35: Live-Test 2026-07-05 zeigte 1-2-Frame-Near-Misses bei echtem "Gaston";
 # FP-Sweep mit 3-Frame-Debounce ergab 0.00 FP/h bis hinunter zu Threshold 0.25.
 threshold: 0.35
