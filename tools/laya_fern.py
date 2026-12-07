@@ -23,12 +23,20 @@ Drei Fallen, gemessen beim Bau:
   Basis (7b928d8) als daheim (55cf4c4). Ohne Festlegung wäre der Fern-
   Kandidat stillschweigend auf einer anderen Basis trainiert. Deshalb wird
   die Revision von daheim übergeben und dort vorher gezogen.
-- **Das LLM dort teilt sich die Karten.** Erst wird versucht, daneben zu
-  trainieren (Spitze ~2,9 GB je Kandidat). Reicht der Platz nicht oder
-  kommt OOM, wird es gestoppt und danach im eigenen Scope wieder gestartet
+- **Das LLM dort teilt sich die Karten.** Bis 2026-12-07 wurde bei
+  Platzmangel oder OOM sein Container gestoppt und danach wieder gestartet
   (Jochen: „wenn der Speicher nicht reicht, können wir das LLM entladen“).
-  Im eigenen Scope, weil die Port-Weiterleitung sonst an dieser ssh-Sitzung
-  hängt (services/container.py, dieselbe Falle wie daheim).
+  Seit dem Umbau dort (Torwart auf :11434 vor einem Router mit mehreren
+  Modellen, MemPalace fablab-infra/vaulttec-llm) hätte das den falschen
+  Container getroffen und alle Nutzer des LLM mit. Jetzt fragt der Lauf
+  den **Torwart** (`--fern-torwart`) je Karte nach einer Reservierung
+  (`POST /torwart/reservieren`, nur von dort aus, also per ssh): der
+  entlädt ein Modell nur nach seinen eigenen Regeln (Idle-Uhr abgelaufen,
+  keine Anfrage), lädt danach keines auf die reservierte Karte und gibt sie
+  frei, wenn die Reservierung nicht mehr erneuert wird (Absturz). Sagt er
+  nein, bleibt die Karte ungenutzt; reicht keine, scheitert der Fern-Lauf,
+  und der Nachtlauf daheim bleibt der Rückfall. Ohne Torwart wird nur
+  trainiert, wo genug frei ist; gestoppt wird nie etwas.
 - **Ein Prozess ohne Terminal stirbt nicht mit ssh.** Der Prüf-Server
   schreibt seine PID und wird ausdrücklich beendet.
 
@@ -50,6 +58,7 @@ Messreihe (Fablab-Server, 2× RTX 5060 Ti, LLM belegt 12–13 GB je Karte):
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import subprocess
@@ -77,13 +86,13 @@ def basis_revision_daheim() -> str | None:
 
 
 class Fern:
-    def __init__(self, ziel: str, verz: str, llm: str, min_frei_mib: int, log) -> None:
-        self.ziel, self.verz, self.llm = ziel, verz.rstrip("/"), llm
+    def __init__(self, ziel: str, verz: str, torwart: str, min_frei_mib: int, log) -> None:
+        self.ziel, self.verz, self.torwart = ziel, verz.rstrip("/"), torwart.rstrip("/")
         self.min_frei, self.log = min_frei_mib, log
         self.lauf = f"{self.verz}/lauf"
         self.py = f"{self.verz}/venv/bin/python"
-        self.llm_gestoppt = False
-        self._llm_lock = threading.Lock()
+        self.leases: dict[int, str] = {}     # Karte -> Reservierung beim Torwart
+        self._halten = threading.Event()
         self.revision: str | None = None
 
     # --- ssh ------------------------------------------------------------
@@ -142,29 +151,55 @@ class Fern:
         g = [tuple(int(x) for x in z.split(",")) for z in r.stdout.strip().splitlines()]
         return sorted(g, key=lambda t: -t[1])
 
-    # --- LLM dort ---------------------------------------------------------
-    def llm_stoppen(self, grund: str) -> bool:
-        with self._llm_lock:
-            if self.llm_gestoppt:
-                return True
-            if not self.llm:
-                return False
-            self.log(f"fern: stoppe {self.llm} ({grund})")
-            self.ssh(f"podman stop {shlex.quote(self.llm)}", timeout=120)
-            self.llm_gestoppt = True
-            time.sleep(3)
-            return True
+    # --- Torwart dort ----------------------------------------------------
+    _HALTEN_S = 300      # verfällt nach 5 min ohne Erneuerung
+    _ERNEUERN_S = 60
 
-    def llm_starten(self) -> str | None:
-        """Wieder an, im eigenen Scope. None = läuft, sonst Fehlertext."""
-        if not self.llm_gestoppt:
-            return None
-        r = self.ssh("systemd-run --user --scope --quiet --collect podman start "
-                     + shlex.quote(self.llm), check=False, timeout=120)
-        if r.returncode:
-            return f"podman start {self.llm}: {(r.stderr or r.stdout).strip()[-200:]}"
-        self.llm_gestoppt = False
-        self.log(f"fern: {self.llm} wieder gestartet (eigener Scope)")
+    def _torwart(self, pfad: str, daten: dict) -> tuple[int, dict]:
+        """POST an den Torwart dort (nimmt nur localhost an) -> (HTTP, JSON)."""
+        befehl = (f"curl -s -m 60 -w '\\n%{{http_code}}' -X POST "
+                  f"-H 'Content-Type: application/json' "
+                  f"-d {shlex.quote(json.dumps(daten))} {shlex.quote(self.torwart + pfad)}")
+        r = self.ssh(befehl, check=False, timeout=90)
+        rumpf, _, code = r.stdout.strip().rpartition("\n")
+        try:
+            return int(code), json.loads(rumpf or "{}")
+        except ValueError:
+            return 0, {"error": (r.stdout + r.stderr).strip()[-200:]}
+
+    def reservieren(self, gpu: int) -> str | None:
+        """Karte beim Torwart reservieren. None = ja, sonst der Grund."""
+        code, antw = self._torwart("/torwart/reservieren", {
+            "wer": "laya", "gpu": gpu, "mib": self.min_frei, "halten_s": self._HALTEN_S})
+        if code != 200 or "lease" not in antw:
+            return f"{code} {antw.get('error', antw)}"
+        self.leases[gpu] = antw["lease"]
+        self.log(f"fern: Karte {gpu} beim Torwart reserviert ({antw.get('frei_mib')} MiB frei)")
+        if len(self.leases) == 1:
+            self._halten.clear()
+            threading.Thread(target=self._erneuern, daemon=True).start()
+        return None
+
+    def _erneuern(self) -> None:
+        while not self._halten.wait(self._ERNEUERN_S):
+            for gpu, lease in list(self.leases.items()):
+                code, antw = self._torwart("/torwart/reservieren",
+                                           {"lease": lease, "halten_s": self._HALTEN_S})
+                if code != 200:
+                    self.log(f"fern: Reservierung Karte {gpu} nicht erneuert: {code} {antw}")
+
+    def freigeben(self) -> str | None:
+        """Alle Reservierungen zurückgeben. None = ok, sonst Fehlertext."""
+        self._halten.set()
+        fehler = []
+        for gpu, lease in list(self.leases.items()):
+            code, antw = self._torwart("/torwart/freigeben", {"lease": lease})
+            if code != 200:
+                fehler.append(f"Karte {gpu}: {code} {antw}")
+            self.leases.pop(gpu, None)
+        if fehler:
+            # Ohne Erneuerung verfällt sie nach _HALTEN_S ohnehin.
+            return "Freigabe beim Torwart: " + "; ".join(fehler)
         return None
 
     # --- Lauf -------------------------------------------------------------
@@ -195,10 +230,6 @@ class Fern:
                          f"{(time.time() - t0) / 60:.1f} min")
                 return True
             if "OOM_ERKANNT" in r.stdout:
-                # Erst das LLM dort entladen, erst dann am Rezept sparen.
-                if self.llm and not self.llm_gestoppt:
-                    self.llm_stoppen(f"OOM bei {name}")
-                    continue
                 budget //= 2
                 self.log(f"fern: {name}: OOM — neu mit Tokenbudget {budget}")
                 continue
@@ -207,13 +238,22 @@ class Fern:
         return False
 
     def alle_trainieren(self, kandidaten: list[tuple[str, int]]) -> list[str]:
-        """Kandidaten auf die Karten verteilen; reicht keine, LLM entladen."""
-        platz = [g for g, frei in self.gpus() if frei >= self.min_frei]
+        """Kandidaten auf die Karten verteilen, die der Torwart reserviert hat
+        (ohne Torwart: die mit genug freiem Speicher)."""
+        platz, gruende = [], []
+        for g, frei in self.gpus():
+            if self.torwart:
+                grund = self.reservieren(g)
+                if grund:
+                    gruende.append(f"Karte {g}: {grund}")
+                else:
+                    platz.append(g)
+            elif frei >= self.min_frei:
+                platz.append(g)
+            else:
+                gruende.append(f"Karte {g}: {frei} MiB frei")
         if not platz:
-            self.llm_stoppen(f"keine Karte mit {self.min_frei} MiB frei")
-            platz = [g for g, frei in self.gpus() if frei >= self.min_frei]
-        if not platz:
-            raise RuntimeError(f"auch ohne LLM keine Karte mit {self.min_frei} MiB frei")
+            raise RuntimeError(f"keine Karte mit {self.min_frei} MiB: " + "; ".join(gruende))
         self.log(f"fern: Karten mit Platz: {platz}")
         # je Karte eine Warteschlange; zwei Karten = zwei Kandidaten parallel
         schlangen: dict[int, list] = {g: [] for g in platz}

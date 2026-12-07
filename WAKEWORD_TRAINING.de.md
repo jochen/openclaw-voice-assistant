@@ -163,7 +163,10 @@ venv/bin/python train_runde.py --name r1 --rezept synth --laeufe 2 \
 `--gpus 0,1` trainiert je GPU eins gleichzeitig. Belegt ein Dienst auf dem
 Rechner Grafikspeicher in einem Podman-Container, stoppt `--weiche
 <container>` ihn für die Dauer und startet ihn danach wieder, auch bei
-Abbruch. Das Skript augmentiert die Clips einmal (Raumhall, Hintergrund; etwa
+Abbruch. Sitzt dort stattdessen ein GPU-Wächter vor einem LLM-Server mit
+mehreren Modellen, reserviert `--torwart <url>` jede Karte aus `--gpus` bei
+ihm und gibt sie am Ende frei (Protokoll im Docstring von `train_runde.py`);
+gestoppt wird nichts. Das Skript augmentiert die Clips einmal (Raumhall, Hintergrund; etwa
 28 min auf einem CPU-Kern), trainiert dann `--laeufe` Läufe in eigenen
 Ordnern (je etwa 11 min), misst FP/h auf dem generischen Validierungs-Set von
 openWakeWord (rund 11 h Sprache und Geräusch ohne das Wort) und wandelt jedes

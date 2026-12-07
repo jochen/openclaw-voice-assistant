@@ -7,7 +7,8 @@ Anleitung, Begriffe und Lehren: ``WAKEWORD_TRAINING.md``.
 
     python train_runde.py --name r8 --paket gaston_r8_paket \\
         --rezept voll --rezept C=c_pos.txt,c_neg.txt --laeufe 2 \\
-        --synth train_out/gaston --basis-config gaston.yaml --weiche llm
+        --synth train_out/gaston --basis-config gaston.yaml --gpus 1 \\
+        --torwart http://127.0.0.1:11434
 
     # das erste Modell, nur aus den Clips von clips_erzeugen.py:
     python train_runde.py --name r1 --rezept synth --laeufe 2 \\
@@ -35,12 +36,23 @@ FP/h.
 ``--weiche NAME`` stoppt einen Podman-Container für die Dauer (Grafikspeicher)
 und startet ihn am Ende im eigenen Scope wieder, auch bei Abbruch per
 Signal. Nur Container, die vorher liefen.
+
+``--torwart URL`` stoppt nichts, sondern reserviert jede Karte aus ``--gpus``
+bei einem GPU-Wächter, der vor einem LLM-Router mit mehreren Modellen sitzt
+(``POST /torwart/reservieren {"wer","gpu","mib","halten_s"}`` → ``lease``,
+alle 60 s erneuert, ``POST /torwart/freigeben {"lease"}`` am Ende). Der
+entlädt dafür ein Modell nur, wenn es niemand braucht, und lädt keines auf
+eine reservierte Karte. Sagt er für eine Karte nein, beginnt die Runde
+nicht. Eingebaut 2026-12-07 für den Fablab-Rechner, wo ``--weiche llm`` seit
+dem Umbau den falschen Container getroffen hätte.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import urllib.error
+import urllib.request
 import os
 import shutil
 import signal
@@ -160,6 +172,8 @@ class Runde:
         self.gpu_cv = threading.Condition()
         self.ergebnis: list[dict] = []
         self.gewichen: list[str] = []
+        self.leases: dict[str, str] = {}
+        self.leases_ende = threading.Event()
         self.train_py = self.studio / args.train_py
 
     def log(self, text: str) -> None:
@@ -187,6 +201,51 @@ class Runde:
             return subprocess.run([sys.executable, str(self.train_py), "--training_config",
                                    str(config), schritt] + (["--overwrite"] if schritt == "--augment_clips" else []),
                                   cwd=self.studio, env=env, stdout=f, stderr=subprocess.STDOUT).returncode
+
+    # -- Torwart ----------------------------------------------------------
+    def _torwart(self, pfad: str, daten: dict) -> tuple[int, dict]:
+        req = urllib.request.Request(self.a.torwart.rstrip("/") + pfad, method="POST",
+                                     data=json.dumps(daten).encode(),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.status, json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            try:
+                return e.code, json.loads(e.read() or b"{}")
+            except ValueError:
+                return e.code, {}
+        except (OSError, ValueError) as e:
+            return 0, {"error": str(e)}
+
+    def reservieren(self) -> bool:
+        if not self.a.torwart:
+            return True
+        for g in self.gpus:
+            code, antw = self._torwart("/torwart/reservieren", {
+                "wer": f"wakeword-{self.a.name}", "gpu": int(g),
+                "mib": self.a.torwart_mib, "halten_s": 300})
+            if code != 200 or "lease" not in antw:
+                self.log(f"Torwart: Karte {g} nicht reserviert ({code} {antw.get('error', antw)})")
+                return False
+            self.leases[g] = antw["lease"]
+            self.log(f"Torwart: Karte {g} reserviert ({antw.get('frei_mib')} MiB frei)")
+        threading.Thread(target=self._erneuern, daemon=True).start()
+        return True
+
+    def _erneuern(self) -> None:
+        while not self.leases_ende.wait(60):
+            for g, lease in list(self.leases.items()):
+                code, antw = self._torwart("/torwart/reservieren", {"lease": lease, "halten_s": 300})
+                if code != 200:
+                    self.log(f"Torwart: Karte {g} nicht erneuert ({code} {antw})")
+
+    def freigeben(self) -> None:
+        self.leases_ende.set()
+        while self.leases:
+            g, lease = self.leases.popitem()
+            code, _ = self._torwart("/torwart/freigeben", {"lease": lease})
+            self.log(f"Torwart: Karte {g} freigegeben ({code})")
 
     # -- Container ---------------------------------------------------------
     def weichen(self) -> None:
@@ -279,11 +338,15 @@ class Runde:
         def ende(signum, _frame):
             self.log(f"Signal {signum}, räume auf")
             self.zurueck()
+            self.freigeben()
             os._exit(128 + signum)
         for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(s, ende)
 
         t0 = time.time()
+        if not self.reservieren():
+            self.freigeben()
+            return 3
         try:
             self.weichen()
             with ThreadPoolExecutor(max(1, len(self.gpus))) as trains, \
@@ -298,6 +361,7 @@ class Runde:
                         t.result()
         finally:
             self.zurueck()
+            self.freigeben()
         self.ergebnis.sort(key=lambda e: (e["rezept"], e["lauf"]))
         (self.wurzel / "ergebnis.json").write_text(json.dumps(self.ergebnis, indent=1))
         self.log(f"Runde {a.name} fertig in {(time.time()-t0)/60:.0f} min")
@@ -362,6 +426,10 @@ def main(argv=None) -> int:
     p.add_argument("--augment-parallel", type=int, default=2)
     p.add_argument("--gpus", default="0", help="z. B. '0,1': je GPU ein Training gleichzeitig")
     p.add_argument("--weiche", action="append", default=[], help="Podman-Container für die Dauer stoppen")
+    p.add_argument("--torwart", default="", help="GPU-Wächter, bei dem jede Karte aus --gpus "
+                   "reserviert wird, z. B. http://127.0.0.1:11434 (statt --weiche)")
+    p.add_argument("--torwart-mib", type=int, default=3000,
+                   help="je Karte zu reservieren (augment ~1 GB, Training dazu)")
     p.add_argument("--schwelle", type=float, default=0.35, help="nur für die Statuszeile")
     p.add_argument("--eval-threads", type=int, default=4)
     p.add_argument("--trocken", action="store_true", help="nur Ordner vorbereiten")

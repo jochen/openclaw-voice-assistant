@@ -314,7 +314,9 @@ Offene Entscheidungen dafür (nicht von der Automatisierung zu treffen):
   die capabilities 10 min ruhen (`laya-nachtraining-fern.timer`,
   `LAYA_FERN`). Daheim fällt dabei nichts aus. Ist der Rechner nicht da,
   läuft es nachts um 3:00 daheim wie bisher. Das LLM dort darf bei
-  Platzmangel gestoppt werden. Die Trainingsdaten werden dort nach jedem
+  Platzmangel weichen; seit 2026-12-07 nicht mehr per Container-Stopp,
+  sondern über eine Reservierung beim Torwart dort (`LAYA_FERN_TORWART`),
+  der ein Modell nur entlädt, wenn es niemand braucht. Die Trainingsdaten werden dort nach jedem
   Lauf gelöscht. Siehe Docstring von `tools/laya_fern.py`.
 - Soll „Tor ja, aber ziel keins“ eine Rückfrage auslösen statt den Brain?
   Heute geht es an den Brain, wie Gemmas Regel „Rollo ohne Raum“. Siehe

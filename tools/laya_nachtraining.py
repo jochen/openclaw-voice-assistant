@@ -363,7 +363,7 @@ class Lauf:
     def fern_bereit(self) -> Fern | None:
         if not self.a.fern:
             return None
-        f = Fern(self.a.fern, self.a.fern_verz, self.a.fern_llm, self.a.fern_min_frei_mib, log)
+        f = Fern(self.a.fern, self.a.fern_verz, self.a.fern_torwart, self.a.fern_min_frei_mib, log)
         grund = f.bereit(basis_revision_daheim())
         if grund:
             log(f"fern {self.a.fern}: {grund}")
@@ -384,7 +384,10 @@ class Lauf:
                 raise RuntimeError("kein Kandidat trainiert")
             # Der laufende wird live gemessen — er laeuft hier weiter.
             gemessen[ck["name"]] = self.messen(self.cfg_url_live)
-            gpu = f.gpus()[0][0]
+            # eine reservierte Karte (der Prüf-Server braucht weniger als ein Training)
+            gpu = next(iter(f.leases), None)
+            if gpu is None:
+                gpu = f.gpus()[0][0]
             for k in fertig:
                 p = f.pruef_server(k, self.a.pruef_port, gpu)
                 try:
@@ -412,10 +415,9 @@ class Lauf:
             log(f"fern: gescheitert: {exc}")
             return None
         finally:
-            fehler = f.llm_starten()
+            fehler = f.freigeben()
             if fehler:
-                self.melden(f"⚠️ Laya-Nachtraining: {self.a.fern_llm} auf {self.a.fern} "
-                            f"startet nicht wieder: {fehler}")
+                log(f"fern: {fehler} (verfällt von selbst)")
             f.aufraeumen()
 
     def entprellt(self, live: str) -> bool:
@@ -533,8 +535,9 @@ def main() -> int:
                     help="user@host, auf dem zuerst trainiert wird (env LAYA_FERN; leer = nur daheim)")
     ap.add_argument("--fern-verz", default=env("LAYA_FERN_VERZ", "laya-train"),
                     help="Verzeichnis dort (relativ zum Home), darin venv/")
-    ap.add_argument("--fern-llm", default=env("LAYA_FERN_LLM", ""),
-                    help="Container dort, der bei Platzmangel gestoppt werden darf (leer = nie)")
+    ap.add_argument("--fern-torwart", default=env("LAYA_FERN_TORWART", ""),
+                    help="Torwart dort, aus Sicht des Fern-Rechners (z. B. http://127.0.0.1:11434): "
+                         "Karten werden dort reserviert statt Container zu stoppen (leer = ohne)")
     ap.add_argument("--fern-min-frei-mib", type=int,
                     default=int(env("LAYA_FERN_MIN_FREI_MIB", "3200")),
                     help="je Kandidat und Karte (Trainingsspitze ~2,9 GB)")

@@ -259,7 +259,9 @@ Schranken um. **Seit 2026-10-10 zuerst auf einem
 Fern-Rechner** (`LAYA_FERN`, `tools/laya_fern.py`,
 `laya-nachtraining-fern.timer` alle 5 min, startet erst nach 10 min Ruhe der
 capabilities): daheim fällt dabei nichts aus, die Basis-Revision von daheim
-wird mitgegeben, das LLM dort darf bei Platzmangel weichen, und die Daten
+wird mitgegeben, die Karten werden beim Torwart dort reserviert
+(`LAYA_FERN_TORWART`, seit 2026-12-07; vorher wurde der LLM-Container
+gestoppt, seit dem Umbau dort der falsche), und die Daten
 dort werden nach dem Lauf gelöscht. Der 3:00-Lauf daheim bleibt der
 Rückfall. Gut zu wissen: neue `namen` wirken bei Laya sofort, auch ohne
 Nachtraining, weil sie bei jeder Anfrage als Optionen mitgehen

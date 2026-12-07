@@ -160,7 +160,10 @@ venv/bin/python train_runde.py --name r1 --rezept synth --laeufe 2 \
 
 `--gpus 0,1` runs one training per GPU at the same time. If a service on that
 machine holds GPU memory in a Podman container, `--weiche <container>` stops it
-for the duration and starts it again afterwards, also on abort. The script
+for the duration and starts it again afterwards, also on abort. If instead a
+GPU broker sits in front of a multi-model LLM server there, `--torwart <url>`
+reserves each GPU from `--gpus` with it and releases it at the end (protocol
+in the docstring of `train_runde.py`); nothing gets stopped. The script
 augments the clips once (room reverb, background noise; about 28 min on one
 CPU core), then trains `--laeufe` runs in separate folders (about 11 min each),
 measures FP/h on openWakeWord's generic validation set (about 11 h of speech
