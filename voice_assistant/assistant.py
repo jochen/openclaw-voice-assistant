@@ -1675,14 +1675,17 @@ def run() -> None:
             anfang_grenze=profile.wake_pruefung.anfang_grenze,
             schranke=profile.wake_pruefung.schranke,
         )
+        _anfaenge = ", ".join(
+            f"{w.bundle} „{wake_pruefung.anfang_fuer(w.bundle) or '–'}“"
+            for w in profile.wakewords) or profile.wake_pruefung.anfang
         if wake_pruefung.schranke:
-            print(f"🚧 Wake-Schranke aktiv: Anfang „{profile.wake_pruefung.anfang}“ "
+            print(f"🚧 Wake-Schranke aktiv: Anfang {_anfaenge} "
                   f"≥ {profile.wake_pruefung.anfang_grenze}, sonst Near-Miss "
                   f"(Ausfall/Frist {_SCHRANKE_FRIST:.0f} s → durch)")
         else:
             print(f"🔎 Wake-Prüfung im Schatten aktiv (Fläche ≥ {profile.wake_pruefung.flaeche_grenze}"
                   " oder Qwen hört das Wort"
-                  + (f"; Anfang „{profile.wake_pruefung.anfang}“ ≥ {profile.wake_pruefung.anfang_grenze}"
+                  + (f"; Anfang {_anfaenge} ≥ {profile.wake_pruefung.anfang_grenze}"
                      if profile.wake_pruefung.anfang else "") + ", nur Log)")
     # Rückspul-Puffer (profile.rewind): letzte Minuten Mikro + Score-Verlauf im
     # RAM; gesichert nur bei Trigger (Vorlauf) und manuellem Marker.

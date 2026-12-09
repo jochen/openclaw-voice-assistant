@@ -626,6 +626,9 @@ class WakePruefungConfig:
     ohne Text-Prüfung als echt gälte (gemessen an v5, WAKEWORD_PROCESS.md).
     anfang: Wortanfang des Wakeworts (hier "Gast"), dessen Wahrscheinlichkeit
     Qwen zusätzlich schätzt; leer = aus. Braucht stt_llamacpp_sprache.
+    "auto" (seit 2026-12-09): je Wakewort aus dessen Manifest
+    (``wake_pruefung.anfang_aus_manifest``); eingebaute Modelle ohne Manifest
+    werden dann nicht geprüft. Ein fester Wert gilt für alle Wakewörter.
     anfang_grenze: log P, unter der das Anfangs-Maß verworfen hätte.
     schranke: das Anfangs-Maß verwirft wirklich (seit 2026-11-08); braucht
     ``anfang``. Verworfene Trigger werden Near-Miss mit failed_on "anfang".

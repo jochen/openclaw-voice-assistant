@@ -62,12 +62,25 @@ Aufnahme warten auf das Urteil (``entscheid``). Ein Ausfall von Qwen oder
 eine überschrittene Frist lässt durch, die Schranke darf keine Rufe kosten,
 nur weil ein Dienst fehlt. Verworfene Trigger stehen in wake_events.log als
 Near-Miss mit ``failed_on: "anfang"``.
+
+Anfang je Wakewort (``anfang: auto``, seit 2026-12-09)
+------------------------------------------------------
+Jochen: nicht auf "Gast" zugeschnitten, das Projekt ist eine Vorlage. Mit
+``auto`` kommt der Anfang aus dem Manifest des Bundles, das ausgelöst hat
+(``anfang_aus_manifest``), eingebaute Modelle ohne Manifest gehen ungeprüft
+durch. Die Grenze ist ein log P und hängt nicht am Wort: offline über das
+Fablab-Archiv (Mister Handy, "Mist", 2026-12-09) lagen 49 echte Rufe bei
+−3,6…−0,1, die 6 Fehlauslöser bei −8,3…−25 (Labels aus Transkript und
+Turn-Ausgang, nicht gehört; der Inhalt war eindeutig). −6,5 trennt beide
+Wörter. Dort ohne Schatten-Woche scharf geschaltet (Jochen).
 """
 
 from __future__ import annotations
 
 import json
+import os
 import queue
+import re
 import threading
 import time
 from datetime import datetime
@@ -89,6 +102,47 @@ TIMEOUT_SEC = 3.0
 # Höchstens so viele Wortgrenzen für das Anfangs-Maß (je eine Anfrage, ~0,05 s).
 # Ein 3-s-Clip hat selten mehr als zehn Wörter.
 ANFANG_MAX_STELLEN = 15
+
+
+# anfang: auto — der Anfang kommt je Wakewort aus dessen Manifest.
+AUTO = "auto"
+
+
+def anfang_aus_manifest(manifest: dict) -> str:
+    """Wortanfang für das Anfangs-Maß, aus einem Bundle-Manifest.
+
+    ``text_erkennung.anfang`` gewinnt. Sonst das längste Wort aus ``display``
+    (oder ``name``), davon die ersten 4 Buchstaben: "Gaston" → "Gast" (der
+    daheim von Hand gewählte Anfang), "Mister Handy" → "Mist". Gemessen
+    2026-12-09 im Fablab-Archiv: 49 echte Rufe −3,6…−0,1, 6 Fehlauslöser
+    −8,3…−25 mit "Mist"; "Hand" trennte schlechter ("Mr. Hindi." −13,4).
+    Das längste Wort, weil kurze vorn oft Füllwörter sind ("hey").
+    Leer, wenn nichts abzuleiten ist: dann prüft die Schranke nicht.
+    """
+    te = manifest.get("text_erkennung") or {}
+    if te.get("anfang"):
+        return str(te["anfang"])
+    name = str(manifest.get("display") or manifest.get("name") or "")
+    woerter = re.findall(r"[^\W\d_]+", name)
+    if not woerter:
+        return ""
+    return max(woerter, key=len)[:4].capitalize()
+
+
+def anfang_fuer_bundle(bundle: str | None, wakewords_dir: str | None = None) -> str:
+    """Anfang eines eigenen Bundles (``models/wakewords/<bundle>/manifest.yaml``).
+    Eingebaute openwakeword-Modelle (``hey_jarvis``) haben kein Manifest und
+    bekommen keinen Anfang: dafür ist nichts gemessen."""
+    if not bundle:
+        return ""
+    if wakewords_dir is None:
+        from voice_assistant.config import WAKEWORDS_DIR as wakewords_dir
+    pfad = os.path.join(wakewords_dir, bundle, "manifest.yaml")
+    if not os.path.isfile(pfad):
+        return ""
+    import yaml  # type: ignore[import-not-found]
+    with open(pfad, encoding="utf-8") as f:
+        return anfang_aus_manifest(yaml.safe_load(f) or {})
 
 
 def flaeche(scores: list[float], threshold: float) -> float:
@@ -123,6 +177,8 @@ def entscheid(urteil: Urteil, frist_um: bool) -> str:
     """WARTEN, DURCH, VERWORFEN, oder FRIST/AUSFALL (beide lassen durch)."""
     if not urteil.fertig.is_set():
         return FRIST if frist_um else WARTEN
+    if urteil.job.get("anfang") == "":    # Wakewort ohne Anfang: nicht geprüft
+        return DURCH
     v = urteil.job.get("haette_verworfen_anfang")
     if v is None:
         return AUSFALL
@@ -150,12 +206,24 @@ class WakePruefung:
         self._stt = stt               # LlamaCppAsrStt oder None (dann nur Fläche)
         self._log_path = log_path
         self._grenze = flaeche_grenze
-        self._anfang = anfang         # leer: Anfangs-Maß aus
+        self._anfang = anfang         # leer: aus; "auto": je Bundle aus dem Manifest
+        self._anfaenge: dict = {}     # Bundle → Anfang (bei "auto")
         self._anfang_grenze = anfang_grenze
         # Nur ein Vermerk im Log: entscheiden tut assistant.py über entscheid().
         self.schranke = schranke and bool(anfang)
         self._queue: queue.Queue = queue.Queue(maxsize=20)
         threading.Thread(target=self._worker, name="wake-pruefung", daemon=True).start()
+
+    def anfang_fuer(self, bundle: str | None) -> str:
+        if self._anfang != AUTO:
+            return self._anfang
+        if bundle not in self._anfaenge:
+            try:
+                self._anfaenge[bundle] = anfang_fuer_bundle(bundle)
+            except Exception as e:   # kaputtes Manifest: nicht prüfen statt abstürzen
+                print(f"⚠️  Wake-Prüfung: Anfang für {bundle} nicht lesbar: {e}")
+                self._anfaenge[bundle] = ""
+        return self._anfaenge[bundle]
 
     def start(self, event: dict, chunks: list) -> Urteil:
         """event: die Trigger-Zeile aus wake_events.log; chunks: der wake_ring."""
@@ -202,11 +270,14 @@ class WakePruefung:
         job["text"] = text
         job["wort"] = anrede_im_text(text, job.get("bundle"), woerter=None)
         job["haette_verworfen"] = not (job["flaeche_ok"] or job["wort"])
-        if self._anfang and getattr(self._stt, "sprache", None):
+        anfang = self.anfang_fuer(job.get("bundle"))
+        if self._anfang and not anfang:
+            job["anfang"] = ""        # Wakewort ohne Anfang (eingebautes Modell)
+        elif anfang and getattr(self._stt, "sprache", None):
             try:
                 t0 = time.time()
-                lp, nach = anfang_mass(self._stt, wav, text, self._anfang)
-                job.update(anfang=self._anfang, anfang_lp=lp, anfang_nach=nach,
+                lp, nach = anfang_mass(self._stt, wav, text, anfang)
+                job.update(anfang=anfang, anfang_lp=lp, anfang_nach=nach,
                            anfang_ms=round((time.time() - t0) * 1000),
                            anfang_grenze=self._anfang_grenze,
                            haette_verworfen_anfang=lp < self._anfang_grenze)

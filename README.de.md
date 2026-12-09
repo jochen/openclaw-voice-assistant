@@ -794,21 +794,32 @@ Raspberry Pi 4: etwa 5 % eines Kerns während der Aufnahme. Beispiel, keine
 Voreinstellung — das eigene Archiv nachrechnen
 (`tools/endpoint_replay.py --dialog --silero`).
 
-**Prüfung nach dem Trigger (`wake_pruefung:`, Experiment, nur Log)**
+**Prüfung nach dem Trigger (`wake_pruefung:`, Schranke seit 2026-11)**
 Nachtraining allein brachte das Modell nicht verlässlich unter unser
 Fehlauslöser-Budget: zwei Trainingsläufe mit denselben Daten lagen um den
-Faktor 2,5 auseinander. Die Idee jetzt: das Modell darf großzügig hören,
-Fehlauslöser sortiert ein zweiter Schritt danach aus. Bei jedem Trigger rechnet
-der Assistent die *Fläche* der Score-Kurve (Summe der Scores über der
-Schwelle: Höhe mal Dauer) und lässt die erste STT-Stufe (Qwen3-ASR, ~0,1 s)
-den Wake-Clip transkribieren. Große Fläche geht durch, kleine nur, wenn das
-Wakewort (oder ein Verhörer mit gleichem Anlaut) im Text steht. **Ohne
-Kontext:** bekommt die STT das Wakewort als Kontext, schreibt sie es auch dort
-hin, wo es niemand gesagt hat. Offline an den Triggern unseres Modells
-gemessen: 5 von 15 Fehlauslösern blieben, 61 von 64 echten Rufen. Das sind zu
-wenige Fehlauslöser für eine Entscheidung, deshalb schreibt die Prüfung vorerst
-nur `wake_pruefung.jsonl` (Text, Fläche, `haette_verworfen`) und ändert
-nichts; nach dem Anhören dieser Fälle wird sie vielleicht ein Gate.
+Faktor 2,5 auseinander. Die Idee: das Modell darf großzügig hören,
+Fehlauslöser sortiert ein zweiter Schritt danach aus. Bei jedem Trigger
+bekommt die erste STT-Stufe (Qwen3-ASR) den 3-Sekunden-Wake-Clip **ohne
+Kontext** (mit dem Wakewort als Kontext schreibt sie es auch dorthin, wo es
+niemand gesagt hat) und wird gefragt, wie wahrscheinlich dort ein Wort mit dem
+Anfang des Wakeworts *beginnt* (`anfang`, z. B. „Gast“ für „Gaston“): die
+Grammatik erzwingt den Anfang an jeder Wortgrenze, das Maß ist die
+Log-Wahrscheinlichkeit vor der Grammatik. Nur der Anfang, weil die STT einen
+echten Ruf oft als anderes Wort mit gleichem Beginn hört. Unter
+`anfang_grenze` wird der Trigger zum Near-Miss (`failed_on: "anfang"`), der
+Turn beginnt nie; die Aufnahme läuft währenddessen weiter, nur „Ja?“ und das
+Aufnahme-Ende warten auf das Urteil (Median ~0,4 s). Fällt die STT aus oder
+braucht sie länger als 2 s, geht der Trigger durch: ein toter Dienst darf keine
+Rufe kosten. Gemessen an zwei verschiedenen Wakewörtern mit derselben Grenze
+−6,5: echte Rufe alle ≥ −5,05 bzw. −3,6, Fehlauslöser alle ≤ −8,2 bzw. −8,3.
+Eine Wahrscheinlichkeit hängt nicht am Wort, deshalb ließ sich die Grenze
+übertragen. **`anfang: auto`** leitet den Anfang je Wakewort aus dessen
+Bundle-Manifest ab (`text_erkennung.anfang`, sonst die ersten vier Buchstaben
+des längsten Worts aus `display`); eingebaute openWakeWord-Modelle bekommen
+keinen Anfang und werden nicht geprüft. Was sie nicht fängt: jemand sagt den
+Namen tatsächlich im Gespräch. Vor dem Einschalten für das eigene Wort das Maß
+über die archivierten Wake-Clips rechnen und die Lücke suchen.
+`schranke: false` schreibt nur ins Log (`wake_pruefung.jsonl`).
 
 ## Einen Turn abbrechen, während er läuft (`barge_in`, optional)
 

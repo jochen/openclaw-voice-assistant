@@ -1564,7 +1564,13 @@ in STATE_RECORDING, höchstens `SCHRANKE_FRIST_SEC` 2 s). Ausfall von Qwen
 oder Frist → durch, ein toter Dienst darf keine Rufe kosten. Verworfen →
 Near-Miss mit `failed_on: "anfang"` (Jochen: „auf jeden Fall log, mit
 Grund“), Trigger-Zeile und Wake-Clip entstehen erst nach dem Urteil. Rückweg:
-`schranke: false`. Der Rest des Abschnitts beschreibt die Schatten-Zeit.
+`schranke: false`. **`anfang: auto` (seit 2026-12-09)** nimmt den Anfang je
+Wakewort aus dessen Manifest (`text_erkennung.anfang`, sonst 4 Buchstaben des
+längsten Worts aus `display`: Gaston → „Gast“, Mister Handy → „Mist“);
+eingebaute Modelle (`hey_jarvis`) gehen ungeprüft durch. Im Fablab ohne
+Schatten scharf (Jochen), weil das Archiv dort dieselbe Lücke zeigte
+(49 Rufe ≥ −3,6, 6 Fehlauslöser ≤ −8,3). Der Rest des Abschnitts beschreibt
+die Schatten-Zeit.
 
 
 Jochens Idee: das Modell darf großzügig hören, eine zweite Stufe sortiert

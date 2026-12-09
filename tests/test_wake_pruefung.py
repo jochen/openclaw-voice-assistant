@@ -11,7 +11,8 @@ import numpy as np
 from voice_assistant.anrede import anrede_im_text
 from voice_assistant.wake_pruefung import (
     ANFANG_MAX_STELLEN, AUSFALL, DURCH, FRIST, VERWORFEN, WARTEN,
-    Urteil, WakePruefung, anfang_mass, entscheid, flaeche,
+    Urteil, WakePruefung, anfang_aus_manifest, anfang_fuer_bundle, anfang_mass,
+    entscheid, flaeche,
 )
 
 
@@ -35,11 +36,12 @@ class _Stt:
         return self.text
 
 
-def _lauf(stt, scores, grenze=2.7, anfang="", schranke=False, urteil_ablegen=None):
+def _lauf(stt, scores, grenze=2.7, anfang="", schranke=False, urteil_ablegen=None,
+          bundle="gaston"):
     with tempfile.TemporaryDirectory() as d:
         log = os.path.join(d, "p.jsonl")
         p = WakePruefung(stt, log, grenze, anfang=anfang, anfang_grenze=-4.0, schranke=schranke)
-        u = p.start({"audio": "x_gaston_wake.wav", "bundle": "gaston", "hits": 3, "peak": 0.9,
+        u = p.start({"audio": "x_gaston_wake.wav", "bundle": bundle, "hits": 3, "peak": 0.9,
                  "threshold": 0.35, "scores": scores}, [np.zeros(1280, np.int16)])
         if urteil_ablegen is not None:
             urteil_ablegen.append(u)
@@ -163,6 +165,54 @@ class SchrankeTest(unittest.TestCase):
     def test_schranke_ohne_anfang_ist_aus(self):
         p = WakePruefung(None, os.devnull, 2.7, anfang="", schranke=True)
         self.assertFalse(p.schranke)
+
+
+class AnfangAutoTest(unittest.TestCase):
+    """anfang: auto — der Anfang je Wakewort aus dem Manifest (seit 2026-12-09)."""
+
+    def test_aus_dem_namen(self):
+        self.assertEqual(anfang_aus_manifest({"display": "Gaston"}), "Gast")
+        self.assertEqual(anfang_aus_manifest({"display": "Mister Handy"}), "Mist")
+        self.assertEqual(anfang_aus_manifest({"name": "hey_jarvis"}), "Jarv")
+        self.assertEqual(anfang_aus_manifest({"display": "Öl"}), "Öl")
+
+    def test_manifest_gewinnt(self):
+        m = {"display": "Mister Handy", "text_erkennung": {"anfang": "Hand"}}
+        self.assertEqual(anfang_aus_manifest(m), "Hand")
+
+    def test_nichts_abzuleiten(self):
+        self.assertEqual(anfang_aus_manifest({}), "")
+        self.assertEqual(anfang_aus_manifest({"display": "123"}), "")
+
+    def test_bundle_ohne_manifest_kein_anfang(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "misterhandy"))
+            with open(os.path.join(d, "misterhandy", "manifest.yaml"), "w") as f:
+                f.write('name: misterhandy\ndisplay: "Mister Handy"\n')
+            self.assertEqual(anfang_fuer_bundle("misterhandy", d), "Mist")
+            self.assertEqual(anfang_fuer_bundle("hey_jarvis", d), "")
+            self.assertEqual(anfang_fuer_bundle(None, d), "")
+
+    def test_echtes_gaston_bundle(self):
+        self.assertEqual(anfang_fuer_bundle("gaston"), "Gast")
+
+    def test_auto_nimmt_anfang_des_bundles(self):
+        stt = _Stt("Oh.", sprache="German", anfang={"": -1.0})
+        ab = []
+        z = _lauf(stt, [0.9], anfang="auto", schranke=True, urteil_ablegen=ab)
+        self.assertTrue(ab[0].fertig.wait(2))
+        self.assertEqual(z["anfang"], "Gast")
+        self.assertEqual(entscheid(ab[0], False), DURCH)
+
+    def test_auto_ohne_anfang_laesst_durch_ohne_frage(self):
+        stt = _Stt("Oh.", sprache="German", anfang={"": -30.0})
+        ab = []
+        z = _lauf(stt, [0.9], anfang="auto", schranke=True, urteil_ablegen=ab,
+                  bundle="hey_jarvis")
+        self.assertTrue(ab[0].fertig.wait(2))
+        self.assertEqual(z["anfang"], "")
+        self.assertEqual(stt.praefixe, [])
+        self.assertEqual(entscheid(ab[0], False), DURCH)
 
 
 if __name__ == "__main__":

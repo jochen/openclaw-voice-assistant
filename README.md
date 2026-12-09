@@ -770,20 +770,31 @@ only the room conversation after the question. Cost on a Raspberry Pi 4:
 about 5 % of one core while recording. Example, not a preset — replay your own
 archive (`tools/endpoint_replay.py --dialog --silero`).
 
-**Checking after the trigger (`wake_pruefung:`, experimental, log only)**
+**Checking after the trigger (`wake_pruefung:`, a gate since 2026-11)**
 Retraining alone did not get the model reliably under our false-trigger
 budget: two training runs on the same data differed by a factor of 2.5. The
-idea now is to let the model hear generously and to sort false triggers out
-afterwards, in a second step. For every trigger the assistant computes the
-*area* of the score curve (sum of scores above the threshold: height times
-duration) and lets the first STT stage (Qwen3-ASR, ~0.1 s) transcribe the
-wake clip. A large area passes; a small one passes only if the wake word (or a
-mishearing with the same onset) is in the text. **Without context:** given the
-wake word as context, the STT writes it even where nobody said it. Measured
-offline on our model's triggers: 5 of 15 false triggers would remain, 61 of 64
-genuine calls. That is too few false triggers for a decision, so for now the
-check only writes `wake_pruefung.jsonl` (text, area, `haette_verworfen`) and
-changes nothing; after listening to those cases it may become a gate.
+idea: let the model hear generously and sort false triggers out afterwards,
+in a second step. For every trigger the first STT stage (Qwen3-ASR) gets the
+3-second wake clip **without context** (given the wake word as context, it
+writes it even where nobody said it) and is asked how likely a word there
+*starts* with the wake word's onset (`anfang`, e.g. "Gast" for "Gaston"): the
+grammar forces the onset at every word boundary, the log probability before the
+grammar is the measure. Only the onset, because the STT often hears a genuine
+call as a different word with the same beginning. Below `anfang_grenze` the
+trigger becomes a near-miss (`failed_on: "anfang"`) and the turn never starts;
+the recording keeps running meanwhile, only "Yes?" and the end of the
+recording wait for the verdict (median ~0.4 s). If the STT fails or takes
+longer than 2 s, the trigger passes: a dead service must not cost calls.
+Measured on two different wake words with the same threshold −6.5: genuine
+calls were all ≥ −5.05 and −3.6, false triggers all ≤ −8.2 and −8.3. A
+probability does not depend on the word, which is why the threshold carried
+over. **`anfang: auto`** derives the onset per wake word from its bundle
+manifest (`text_erkennung.anfang`, otherwise the first four letters of the
+longest word of `display`); built-in openWakeWord models get no onset and are
+not checked. What it cannot catch: someone actually saying the name in
+conversation. Before switching it on for your own word, run the measure over
+your archived wake clips and look for the gap. `schranke: false` logs only
+(`wake_pruefung.jsonl`).
 
 ## Cancelling a turn while it runs (`barge_in`, optional)
 
