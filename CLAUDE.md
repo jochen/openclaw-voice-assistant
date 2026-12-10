@@ -1155,8 +1155,19 @@ Neustarts: `<workspace>/voice/satz_planer_zustand.json` (atomar geschrieben,
 Werte beim Laden begrenzt, kaputt → Startwerte). Protokoll je Satz:
 `<workspace>/voice/satz_planer.jsonl` (zeit, dienst, text, gewartet_s, audio_s,
 dauer_geschaetzt_s, tempo, schuebe [[s seit erstem, größe]], luecke_ms,
-reserve_je_schub), ab 5 MB einmal nach `.1`. Eine tägliche Zusammenfassung über
+reserve_je_schub, aussetzer [[s ab Satzanfang im Strom, ms]], spielbeginn
+HH:MM:SS geschätzt), ab 5 MB einmal nach `.1`. Eine tägliche Zusammenfassung über
 den Dienst-Wächter ist angedacht, aber erst nach ein paar Tagen Daten.
+**Einzelne Aussetzer (seit 2026-12-10):** `luecke_ms` ist eine Summe — 5900 ms
+im Fablab (09.12.) klangen nicht nach einem Loch, sondern nach kurzen
+Unterbrechern. `WiedergabeStrom.auffuellungen` hält jede Auffüllung
+zusammenhängend fest, `aussetzer` und `spielbeginn` im Protokoll machen
+gehörte Haken einer Zeile zuordenbar. Findet sich zu einem gehörten Haken
+keine Auffüllung, liegt die Ursache hinter dem Strom (WLAN, ESP-Puffer).
+Beide Assistenten nutzen denselben CosyVoice-Dienst (Fablab-M60): Lücken
+daheim 12/251, Fablab 8/187 (bis 09.12.); große Lücken fielen mit dem
+parallel rechnenden Folgesatz zusammen. Erst auswerten, dann entscheiden
+(Planer tunen oder Grundsätzliches).
 
 Hörprobe 2026-11-22 (gerechnet aus gemessenen Zeiten des Dienstes): naiv 12
 Aussetzer im Satz; mit Planer keine, Pausen an den Satzgrenzen. Jochen: „mit

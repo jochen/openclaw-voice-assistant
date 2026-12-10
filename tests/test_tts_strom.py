@@ -113,6 +113,32 @@ class StromTest(unittest.TestCase):
         spielkopf = 1.2 - strom_mod._START_ANNAHME_S
         self.assertLess(s.gesendet_s - spielkopf, 0.5)
 
+    def test_auffuellungen_einzeln_ein_loch_gegen_viele(self):
+        """Zwei getrennte Luecken ergeben zwei Eintraege, jede zusammenhaengend
+        (nicht ein Eintrag je 50-ms-Stueck) — Grundlage fuer „ein Loch oder
+        viele kleine Aussetzer“ im Planer-Protokoll."""
+        s = WiedergabeStrom(leerlauf_s=5)
+        aus, t = _ausliefern(s)
+        s.beginnen()
+        s.schreiben(zu_48k_stereo(_ton(0.05), 48000, 1))
+        time.sleep(1.0)
+        ab = s.position_s()
+        s.schreiben(zu_48k_stereo(_ton(0.05), 48000, 1))
+        time.sleep(0.5)
+        s.schreiben(zu_48k_stereo(_ton(0.05), 48000, 1))
+        s.beenden()
+        s.schliessen()
+        t.join(2)
+        summe = sum(l for _, l in s.auffuellungen)
+        self.assertAlmostEqual(summe, s.aufgefuellt_s, places=6)
+        nach = s.auffuellungen_ab(ab)
+        self.assertEqual(len(nach), 1, nach)
+        pos, laenge = nach[0]
+        self.assertAlmostEqual(pos, 0.05, delta=0.06)
+        self.assertGreater(laenge, 0.3)
+        self.assertGreaterEqual(len(s.auffuellungen), 2)
+        self.assertIsNotNone(s.zu_hoeren_ab(ab))
+
     def test_abgerissener_ausgang_bricht_ab(self):
         s = WiedergabeStrom(leerlauf_s=5)
         aus, t = _ausliefern(s)

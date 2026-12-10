@@ -95,6 +95,12 @@ class WiedergabeStrom:
         # vom Strom selbst nachgeschobene Stille (Spielkopf holte das
         # Geschriebene ein). Der Satz-Planer misst daran echte Aussetzer.
         self.aufgefuellt_bytes = 0
+        # Jede Auffüllung einzeln: [Position im Strom in s, Länge in s];
+        # aufeinanderfolgende Stille-Stücke zählen als eine. Damit lässt sich
+        # unterscheiden, ob ein Satz ein Loch hatte oder viele kleine
+        # Aussetzer (seit 2026-12-10, Fablab-M60).
+        self.auffuellungen: deque[list[float]] = deque(maxlen=2000)
+        self._fuellt = False
         self.erstes_audio: float | None = None   # Uhrzeit des ersten gesendeten Audio-Bytes
         self.letzte_daten: float = uhr()
         self.abgeholt = threading.Event()        # der Player hat die Adresse geholt
@@ -174,6 +180,19 @@ class WiedergabeStrom:
         with self._cv:
             return self.aufgefuellt_bytes / BYTES_JE_S
 
+    def auffuellungen_ab(self, ab_s: float) -> list[tuple[float, float]]:
+        """Auffüllungen, die ab Strom-Position ``ab_s`` begannen:
+        (Position relativ zu ``ab_s``, Länge), beide in s."""
+        with self._cv:
+            return [(a - ab_s, l) for a, l in self.auffuellungen if a >= ab_s - 1e-6]
+
+    def zu_hoeren_ab(self, position_s: float) -> float | None:
+        """Uhrzeit (wie ``uhr``), zu der Strom-Position ``position_s`` gespielt
+        werden sollte; None, solange nichts gesendet ist."""
+        if self.erstes_audio is None:
+            return None
+        return self.erstes_audio + _START_ANNAHME_S + position_s
+
     def ende_geschaetzt(self) -> float | None:
         """Uhrzeit, zu der der Player das Gesendete fertig gespielt haben sollte."""
         if self.erstes_audio is None:
@@ -225,8 +244,16 @@ class WiedergabeStrom:
                     self.gesendet_bytes += len(stueck)
                     if ist_audio:
                         self.audio_bytes += len(stueck)
+                        self._fuellt = False
                     else:
                         self.aufgefuellt_bytes += len(stueck)
+                        laenge = len(stueck) / BYTES_JE_S
+                        if self._fuellt and self.auffuellungen:
+                            self.auffuellungen[-1][1] += laenge
+                        else:
+                            ab = (self.gesendet_bytes - len(stueck)) / BYTES_JE_S
+                            self.auffuellungen.append([ab, laenge])
+                            self._fuellt = True
         except (BrokenPipeError, ConnectionResetError, OSError):
             self.abbrechen()
         finally:

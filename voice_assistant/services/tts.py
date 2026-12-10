@@ -1221,12 +1221,14 @@ class ReplyStreamSession:
             # dieses Satzes = Aussetzer im Satz (der Strom fuellt nur, wenn alles
             # Geschriebene gespielt ist). Gemessen, nicht geschaetzt.
             aufgefuellt_vorher: float | None = None
+            satz_ab_s: float | None = None   # Strom-Position des ersten Blocks
             index = 0
             while True:
                 bloecke, fertig = puffer.ab(index)
                 for block in bloecke:
                     if aufgefuellt_vorher is None:
                         aufgefuellt_vorher = strom.aufgefuellt_s
+                        satz_ab_s = strom.position_s()
                     if turn_stopped(self.turn) or not strom.schreiben(block):
                         puffer.abbrechen()
                         return
@@ -1246,6 +1248,18 @@ class ReplyStreamSession:
                 t0_schub = puffer.schuebe[0][0] if puffer.schuebe else 0.0
                 schuebe = [f"{x:.2f}@{t - t0_schub:.1f}" for t, x in puffer.schuebe]
                 reserve_vorher = sch.reserve_je_schub
+                # einzelne Aussetzer im Satz: [s ab Satzanfang im Strom, ms]
+                aussetzer = []
+                spielbeginn = None
+                if satz_ab_s is not None:
+                    aussetzer = [[round(a, 2), round(l * 1000)]
+                                 for a, l in strom.auffuellungen_ab(satz_ab_s)
+                                 if a < audio_s + im_satz + 0.05]
+                    t_spiel = strom.zu_hoeren_ab(satz_ab_s)
+                    if t_spiel is not None:
+                        # Uhrzeit, zu der der Satz zu hören sein sollte (geschätzt)
+                        spielbeginn = time.strftime(
+                            "%H:%M:%S", time.localtime(time.time() - (time.monotonic() - t_spiel)))
                 sch.lernen(len(clean), audio_s, tempo_satz, puffer.wachstum_gemessen(), puffer.schub_max())
                 sch.nach_satz(im_satz, puffer.schub_max() or 0.0)
                 sch.speichern(self.sp.planer_zustand)
@@ -1253,7 +1267,9 @@ class ReplyStreamSession:
                       f"{audio_s:.1f} s Audio (geschätzt {dauer_s:.1f}), Tempo "
                       f"{tempo_satz if tempo_satz else 0:.2f}, Schübe {' '.join(schuebe)}"
                       + (f", ⚠️ {im_satz * 1000:.0f} ms im Satz aufgefüllt, Reserve "
-                         f"{reserve_vorher:.0%} → {sch.reserve_je_schub:.0%} je Schub" if im_satz > 0.001 else ""))
+                         f"{reserve_vorher:.0%} → {sch.reserve_je_schub:.0%} je Schub, "
+                         f"{len(aussetzer)} Aussetzer (längster {max((l for _, l in aussetzer), default=0)} ms)"
+                         if im_satz > 0.001 else ""))
                 protokollieren(self.sp.planer_protokoll, {
                     "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"), "dienst": puffer.dienst,
                     "text": tts_marken.entfernen(clean)[:200], "zeichen": len(clean),
@@ -1262,6 +1278,7 @@ class ReplyStreamSession:
                     "tempo": round(tempo_satz, 3) if tempo_satz else None,
                     "schuebe": [[round(t - t0_schub, 2), round(x, 2)] for t, x in puffer.schuebe],
                     "luecke_ms": round(im_satz * 1000), "reserve_je_schub": round(reserve_vorher, 3),
+                    "aussetzer": aussetzer, "spielbeginn": spielbeginn,
                 })
             self._pos_nach_satz = strom.position_s()
         finally:
