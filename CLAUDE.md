@@ -1168,6 +1168,13 @@ Beide Assistenten nutzen denselben CosyVoice-Dienst (Fablab-M60): Lücken
 daheim 12/251, Fablab 8/187 (bis 09.12.); große Lücken fielen mit dem
 parallel rechnenden Folgesatz zusammen. Erst auswerten, dann entscheiden
 (Planer tunen oder Grundsätzliches).
+**Ohne Voraus (`satz_planer_voraus: false`, Versuch seit 2026-12-12 13:12,
+beide Orte, Jochen):** der Folgesatz fragt erst an, wenn der vorige fertig
+gerechnet ist (`SatzPuffer.gerechnet`). Prüfstand `tools/satz_planer_probe.py`
+über drei Stimmen: 8/177 statt 25/177 Sätze mit Aussetzer, Preis
++0,8–1,9 s Pause je Satzgrenze. `satz_planer_bremse` (zusätzliche Reserve
+je erzeugter Sekunde) brachte wenig und bleibt 0. Auswerten am Betriebs-
+Protokoll gegen die Zeit davor, Rückweg: Zeile aus `config.yaml`.
 
 Hörprobe 2026-11-22 (gerechnet aus gemessenen Zeiten des Dienstes): naiv 12
 Aussetzer im Satz; mit Planer keine, Pausen an den Satzgrenzen. Jochen: „mit
