@@ -39,6 +39,22 @@ Aussetzer an denselben Stellen wie im Betrieb (vor den großen Schüben, bei
 3,4/7,2/11,2 s). Härter als der Betrieb (edgar_3 dort 5 %): hier liegen alle
 Sätze einer Antwort sofort vor, der Folgesatz rechnet also immer parallel;
 im Betrieb kommen sie nach und nach vom Brain.
+
+2026-12-12 11:45–13:02, gleiche 15 Antworten, drei Stimmen × drei Varianten
+(basis; ``--ohne-voraus``: Folgesatz erst nach fertigem Satz; ``--bremse
+0.15``). Keine echten Turns an beiden Orten. Sätze mit Aussetzer (Summe der
+Aussetzer) · Stille je Satzgrenze, Median (aus ``spielbeginn``, ±1 s):
+                basis              ohne Voraus        Bremse 0,15
+  edgar_3       7/59 ( 5,8 s) 0,5  2/59 (0,9 s) 2,4   5/59 ( 4,8 s) 3,6
+  herrrossi     8/59 ( 5,9 s) 1,0  4/59 (1,3 s) 1,8   4/59 ( 2,2 s) 0,8
+  vader_2      10/59 (14,4 s) 5,1  2/59 (1,9 s) 3,2   8/59 (10,2 s) 3,5
+  gesamt       25/177 (26,2 s)     8/177 (4,2 s)      17/177 (17,3 s)
+Ohne Voraus bei jeder Stimme weniger Aussetzer, Preis längere Pausen an
+den Satzgrenzen (edgar_3 +1,9 s, herrrossi +0,8 s; vader_2 war mit Voraus
+schon so langsam, dass es nichts kostet). Die Bremse wartet länger, ohne
+die Aussetzer verlässlich zu senken. Das Tempo streut zwischen Läufen
+derselben Stimme stark (edgar_3 Median 0,41–0,82), einzelne Zellen also
+mit Vorsicht lesen; der Abstand basis ↔ ohne Voraus hält bei allen drei.
 """
 
 from __future__ import annotations
