@@ -142,12 +142,16 @@ def main() -> None:
     ap.add_argument("--pause", type=float, default=0.35)
     ap.add_argument("--tempo", type=float, default=0.8)
     ap.add_argument("--timeout", type=float, default=30)
+    ap.add_argument("--ohne-voraus", action="store_true",
+                    help="satz_planer_voraus: false — Folgesatz erst nach fertigem Satz")
+    ap.add_argument("--bremse", type=float, default=0.0, help="satz_planer_bremse")
     args = ap.parse_args()
 
     gruppen = [g for g in antworten_aus(args.texte) if len(g) >= args.min_saetze]
     random.Random(args.seed).shuffle(gruppen)
     gruppen = gruppen[:args.antworten]
-    print(f"{len(gruppen)} Antworten, {sum(len(g) for g in gruppen)} Sätze, Stimme {args.stimme}")
+    print(f"{len(gruppen)} Antworten, {sum(len(g) for g in gruppen)} Sätze, Stimme {args.stimme}, "
+          f"voraus {not args.ohne_voraus}, bremse {args.bremse}")
 
     tmp = tempfile.mkdtemp(prefix="planer_probe_")
     # der Antwort-Rekorder schreibt sonst die echte last_reply.wav des Betriebs
@@ -161,6 +165,7 @@ def main() -> None:
     senke = _Senke()
     sp = tts.ReplySpeaker(dienst, senke.play_wav, _Leds(), strom_oeffnen=senke.strom_oeffnen,
                           satz_planer=True, satz_pause_s=args.pause, antwort_tempo=args.tempo,
+                          satz_planer_voraus=not args.ohne_voraus, satz_planer_bremse=args.bremse,
                           planer_zustand=zustand, planer_protokoll=args.aus)
     try:
         for n, saetze in enumerate(gruppen, 1):

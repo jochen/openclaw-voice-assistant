@@ -743,6 +743,8 @@ class ReplySpeaker:
         satz_pause_s: float = 0.35,
         antwort_tempo: float = 1.0,
         planer_zustand: str | None = None,
+        satz_planer_voraus: bool = True,
+        satz_planer_bremse: float = 0.0,
         planer_protokoll: str | None = None,
     ) -> None:
         self.speaches = speaches
@@ -755,6 +757,10 @@ class ReplySpeaker:
         self.satz_planer = satz_planer
         self.satz_pause_s = max(0.0, satz_pause_s)
         self.planer_schaetzer = Schaetzer(tempo_start=antwort_tempo)
+        # voraus: der Folgesatz fragt an, sobald der laufende erstes Audio hat
+        # (sonst erst, wenn er fertig gerechnet ist); bremse: siehe freigeben()
+        self.satz_planer_voraus = satz_planer_voraus
+        self.satz_planer_bremse = max(0.0, satz_planer_bremse)
         # Gedaechtnis ueber Neustarts (Tempo, Sprechdauer, Schuebe, Reserve)
         # und Protokoll je Satz; None = nichts auf die Platte (Tests).
         self.planer_zustand = planer_zustand
@@ -1119,7 +1125,10 @@ class ReplyStreamSession:
         Rueckfall-Kette wie _satz_in_strom."""
         clean = puffer.text
         try:
-            warten_auf = vorher.unterwegs if vorher is not None else self._erzeugen_frei
+            if vorher is None:
+                warten_auf = self._erzeugen_frei
+            else:
+                warten_auf = vorher.unterwegs if self.sp.satz_planer_voraus else vorher.gerechnet
             while not warten_auf.wait(0.1):
                 if turn_stopped(self.turn) or puffer.abgebrochen:
                     return
@@ -1206,7 +1215,8 @@ class ReplyStreamSession:
                 dauer = max(dauer_s, gepuffert + min(s_schub * sch.wachstum, sch.schub_max))
                 if freigeben(time.monotonic(), strom.vorsprung_s() + pause_rest, gepuffert,
                              t_schub, s_schub, dauer, tempo, sch.wachstum, sch.schub_max,
-                             reserve_je_schub=sch.reserve_je_schub):
+                             reserve_je_schub=sch.reserve_je_schub,
+                             bremse_je_s=self.sp.satz_planer_bremse):
                     break
                 puffer.warten(0.05)
             if turn_stopped(self.turn):

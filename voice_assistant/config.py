@@ -887,6 +887,12 @@ class Profile:
     satz_planer: bool = False
     satz_pause_s: float = 0.35
     antwort_tempo: float = 1.0
+    # Folgesatz schon anfragen, wenn der laufende erstes Audio hat (true),
+    # oder erst, wenn er fertig gerechnet ist (false). Und: wie stark spätere
+    # Schübe langsamer werden (s je s schon Erzeugtes, 0 = nicht).
+    # Seit 2026-12-12, gemessen mit tools/satz_planer_probe.py.
+    satz_planer_voraus: bool = True
+    satz_planer_bremse: float = 0.0
     # Klang-Marken des Brains ([lachen], [atmen], **Wort** …,
     # services/tts_marken.py) an den Antwort-Dienst geben. Nur fuer CosyVoice3;
     # sonst (und bei jeder anderen Stimme) werden sie entfernt. Default aus.
@@ -1449,6 +1455,8 @@ def _parse_profile(name: str, raw: dict[str, Any]) -> Profile:
         satz_planer=bool(raw.get("satz_planer", False)),
         satz_pause_s=float(raw.get("satz_pause_s", 0.35)),
         antwort_tempo=float(raw.get("antwort_tempo", 1.0)),
+        satz_planer_voraus=bool(raw.get("satz_planer_voraus", True)),
+        satz_planer_bremse=float(raw.get("satz_planer_bremse", 0.0)),
         tts_marken=bool(raw.get("tts_marken", False)),
         telegram_bot_token=str(raw.get("telegram_bot_token", "")),
         telegram_chat_id=str(raw.get("telegram_chat_id", "")),

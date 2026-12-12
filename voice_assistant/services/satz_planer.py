@@ -74,7 +74,7 @@ _PROTOKOLL_MAX_BYTES = 5 * 1024 * 1024
 def freigeben(jetzt: float, vorsprung_s: float, gepuffert_s: float, letzter_schub_t: float | None,
               letzter_schub_s: float, dauer_s: float, tempo: float, wachstum: float = STANDARD_WACHSTUM,
               schub_max_s: float = STANDARD_SCHUB_MAX_S, reserve_s: float = RESERVE_S,
-              reserve_je_schub: float = RESERVE_JE_SCHUB) -> bool:
+              reserve_je_schub: float = RESERVE_JE_SCHUB, bremse_je_s: float = 0.0) -> bool:
     """Darf ein Satz jetzt in den Strom, ohne mitten drin leerzulaufen?
 
     jetzt: Uhrzeit. vorsprung_s: was vor dem Satz noch abgespielt wird (Rest
@@ -88,6 +88,11 @@ def freigeben(jetzt: float, vorsprung_s: float, gepuffert_s: float, letzter_schu
     vorigen. Vor jedem muss das bis dahin Gepufferte noch
     reserve_s + reserve_je_schub × Schubgröße länger reichen, als bis zu seiner
     Ankunft vergeht.
+
+    bremse_je_s (seit 2026-12-12, Default 0 = wie vorher): jeder weitere
+    Schub braucht zusätzlich bremse_je_s × schon Erzeugtes. CosyVoice wird
+    innerhalb eines Satzes langsamer (494 Betriebs-Sätze: dt ≈ 0,56·Größe +
+    0,18·bisher + 0,55 s; tools/satz_planer_replay.py).
     """
     if gepuffert_s <= 0 or letzter_schub_t is None:
         return False
@@ -99,7 +104,7 @@ def freigeben(jetzt: float, vorsprung_s: float, gepuffert_s: float, letzter_schu
     schub = max(letzter_schub_s, 0.05)
     while rest > 1e-6:
         schub = min(max(schub * wachstum, schub), schub_max_s, rest)
-        ankunft += schub / tempo
+        ankunft += schub / tempo + bremse_je_s * vorrat
         if start + vorrat < ankunft + reserve_s + reserve_je_schub * schub:
             return False
         vorrat += schub
@@ -234,6 +239,7 @@ class SatzPuffer:
         self.abgebrochen = False
         self.dienst: str | None = None           # "modell/stimme" für das Journal
         self.unterwegs = threading.Event()        # erstes Audio da oder fertig: Nachfolger darf anfragen
+        self.gerechnet = threading.Event()        # fertig gerechnet (satz_planer_voraus: false)
 
     # --- Erzeuger ----------------------------------------------------------
     def dazu(self, block: bytes) -> None:
@@ -259,6 +265,7 @@ class SatzPuffer:
             self.fertig = True
             self._cv.notify_all()
         self.unterwegs.set()
+        self.gerechnet.set()
 
     def abbrechen(self) -> None:
         with self._cv:
@@ -266,6 +273,7 @@ class SatzPuffer:
             self.fertig = True
             self._cv.notify_all()
         self.unterwegs.set()
+        self.gerechnet.set()
 
     # --- Schreiber ---------------------------------------------------------
     @property

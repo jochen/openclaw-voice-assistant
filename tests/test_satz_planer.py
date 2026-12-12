@@ -61,6 +61,13 @@ class RegelTest(unittest.TestCase):
         self.assertFalse(freigeben(0.0, 2.0, 1.0, 0.0, 1.0, 3.0, 0.8, 2.0, 4.0, 0.3))
         self.assertTrue(freigeben(0.0, 2.5, 1.0, 0.0, 1.0, 3.0, 0.8, 2.0, 4.0, 0.3))
 
+    def test_bremse_verlangt_mehr_vorrat_bei_spaeten_schueben(self):
+        # 2 s Rest davor reichen ohne Bremse (Reserve je Schub 0) …
+        self.assertTrue(freigeben(0.0, 2.0, 1.0, 0.0, 1.0, 3.0, 0.8, 2.0, 4.0, 0.3, 0.0))
+        # … mit 0,3 s je schon erzeugter Sekunde kommt der 2-s-Schub 0,3 s später
+        self.assertFalse(freigeben(0.0, 2.0, 1.0, 0.0, 1.0, 3.0, 0.8, 2.0, 4.0, 0.3, 0.0, bremse_je_s=0.3))
+        self.assertTrue(freigeben(0.0, 2.3, 1.0, 0.0, 1.0, 3.0, 0.8, 2.0, 4.0, 0.3, 0.0, bremse_je_s=0.3))
+
     def test_alles_da_sofort(self):
         self.assertTrue(freigeben(0.0, 0.0, 3.0, 0.0, 1.0, 3.0, 0.5))
 
@@ -350,6 +357,24 @@ class AblaufTest(unittest.TestCase):
         erste_antwort = next(z for txt, z in dienst.angefragt if txt.startswith("Antwort"))
         letzte_bestaetigung = max(z for txt, z in dienst.fertig if txt.startswith("Bestätigung"))
         self.assertGreaterEqual(erste_antwort, letzte_bestaetigung)
+
+    def test_ohne_voraus_rechnet_nur_ein_satz(self):
+        """satz_planer_voraus: false — der Folgesatz fragt erst an, wenn der
+        laufende fertig gerechnet ist; jeder Satz läuft trotzdem am Stück."""
+        laengen = {"Eins ist da.": 0.4, "Zwei kommt danach.": 0.4, "Drei.": 0.3}
+        dienst = ZaehlDienst(1.5, laengen)
+        senke = FakeSenke()
+        sp = tts.ReplySpeaker(dienst, senke.play_wav, FakeLeds(), strom_oeffnen=senke.strom_oeffnen,
+                              satz_planer=True, satz_pause_s=0.1, antwort_tempo=1.0,
+                              satz_planer_voraus=False)
+        sitz = sp.stream_session(restore_leds=False, turn=None)
+        for satz in laengen:
+            sitz.feed(satz, bereinigt=True)
+        self.assertTrue(sitz.end())
+        self.assertEqual(dienst.max_gleichzeitig, 1)
+        fertig = dict(dienst.fertig)
+        for (vor, _), (nach, t) in zip(dienst.angefragt, dienst.angefragt[1:]):
+            self.assertGreaterEqual(t, fertig[vor] - 0.01)
 
     def test_lernt_aus_eigenem_aussetzer_und_protokolliert(self):
         """Erster Satz: späte Schübe langsamer als erwartet → Lücke, Reserve wächst.

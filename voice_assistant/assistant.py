@@ -1335,6 +1335,8 @@ def run() -> None:
         satz_planer=profile.satz_planer,
         satz_pause_s=profile.satz_pause_s,
         antwort_tempo=profile.antwort_tempo,
+        satz_planer_voraus=profile.satz_planer_voraus,
+        satz_planer_bremse=profile.satz_planer_bremse,
         planer_zustand=SATZ_PLANER_ZUSTAND,
         planer_protokoll=SATZ_PLANER_PROTOKOLL,
     )
