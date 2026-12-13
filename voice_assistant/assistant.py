@@ -371,6 +371,36 @@ def _save_trigger_audio(audio_chunks: list, bundle: str, kind: str, trigger_id: 
         print(f"⚠️  Trigger-Audio ({kind}) nicht gespeichert: {e}")
 
 
+# Kommando-Deckel verlängern, solange noch laut gesprochen wird: höchstens so
+# lange darf der letzte laute Sprach-Chunk (≥ _COMMAND_MIN_LEVEL_RATIO des
+# Wakewort-Pegels) zurückliegen. Anlass 2026-12-13 15:22: „Trag mal bitte in
+# den Kalender ein … am Freitag und Samstag früh, aber“ — durchgesprochen,
+# Ein-Satz, Kommando-Modus, nach 8 s abgeschnitten. Seit 2026-11-08 endeten
+# 12 von 141 Kommando-Aufnahmen am Deckel, nach Transkript fast alle lange
+# Aufträge (07.12., 12.12. ebenso abgeschnitten); seit der Anfangs-Schranke
+# kommt kaum noch Fernsehen durch, gegen das der Deckel einst gedacht war.
+# Ein leiser Fernseher dahinter hält die Aufnahme nicht offen (Pegelregel),
+# der Nachlauf bleibt 1 s. Nicht gegen das Archiv vermessen (Jochen:
+# „einfach und klar“).
+_DECKEL_NOCH_LAUT_SEC = 1.0
+
+
+def _deckel_verlaengern(
+    turn_mode: str, schon_verlaengert: bool, bargein_round: int, seit_laut_s: float
+) -> bool:
+    """Kommando-Aufnahme am Deckel, aber der Sprecher redet noch: weiter.
+
+    Einmal je Aufnahme, auf den Dialog-Deckel. Nicht beim Barge-in (der ist
+    nur Abbruch, kein Auftrag).
+    """
+    return (
+        turn_mode == "kommando"
+        and not schon_verlaengert
+        and not bargein_round
+        and seit_laut_s <= _DECKEL_NOCH_LAUT_SEC
+    )
+
+
 def _ist_stiller_abbruch(
     bargein_round: int, speech_detected: bool, chunks_seit_trigger: int, nachlauf_chunks: int
 ) -> bool:
@@ -1609,6 +1639,8 @@ def run() -> None:
     turn_ein_satz = False                   # Ein-Satz erkannt → Kommando-Modus scharf machen
     turn_speech_chunks = 0                  # Chunks mit Sprache seit Aufnahmebeginn
     turn_loud_chunks = 0                    # davon nah am Wakewort-Pegel (_COMMAND_MIN_LEVEL_RATIO)
+    turn_laut_zuletzt = 0                   # len(recorded_chunks) beim letzten lauten Sprach-Chunk
+    turn_deckel_verlaengert = False         # Kommando-Deckel auf Dialog-Deckel verlängert
     turn_wake_rms = 0.0                     # Pegel des Wakeworts dieses Turns (0 = kein Vergleich)
     # Der Turn ist die Dialog-Aufnahme nach einem Transkript, das nur das
     # Wakewort enthielt (siehe _ist_nur_wakewort). Verhindert eine Schleife,
@@ -1967,6 +1999,8 @@ def run() -> None:
                     turn_ein_satz = False
                     turn_speech_chunks = 0
                     turn_loud_chunks = 0
+                    turn_laut_zuletzt = 0
+                    turn_deckel_verlaengert = False
                     nur_wakewort_runde = False
                     bargein_round = 0
                     turn_rms = []
@@ -2155,6 +2189,8 @@ def run() -> None:
                             turn_ein_satz = False
                             turn_speech_chunks = 0
                             turn_loud_chunks = 0
+                            turn_laut_zuletzt = 0
+                            turn_deckel_verlaengert = False
                             nur_wakewort_runde = False
                             bargein_round = 0   # frischer Ruf, kein Barge-in (s. "keine Sprache" unten)
                             turn_rms = []
@@ -2310,6 +2346,8 @@ def run() -> None:
                         turn_ein_satz = False
                         turn_speech_chunks = 0
                         turn_loud_chunks = 0
+                        turn_laut_zuletzt = 0
+                        turn_deckel_verlaengert = False
                         nur_wakewort_runde = False
                         bargein_round = 0   # frischer Ruf, kein Barge-in (s. "keine Sprache" unten)
                         turn_rms = []
@@ -2347,6 +2385,7 @@ def run() -> None:
                     turn_speech_chunks += 1
                     if _rms >= _COMMAND_MIN_LEVEL_RATIO * turn_wake_rms:
                         turn_loud_chunks += 1
+                        turn_laut_zuletzt = len(recorded_chunks)
                 elif speech_detected:
                     silence_counter += 1
 
@@ -2493,6 +2532,15 @@ def run() -> None:
                     )
 
                 timeout = (now - state_start) > turn_max_sec
+                if timeout and _deckel_verlaengern(
+                    turn_mode, turn_deckel_verlaengert, bargein_round,
+                    (len(recorded_chunks) - turn_laut_zuletzt) * _chunk_sec,
+                ):
+                    turn_deckel_verlaengert = True
+                    turn_max_sec = RECORDING_MAX_SEC
+                    timeout = False
+                    print(f"[{now:.1f}s] ⏩ Kommando-Deckel erreicht, es wird noch "
+                          f"gesprochen — Deckel {turn_max_sec:.0f}s")
                 # Nach dem "Ja?" nichts gesagt (das Echo zählt nicht, siehe
                 # _ACK_ECHO_SEC): nach einer Nachlauflänge Schluss.
                 kein_start = (ack_gespielt and not speech_detected
@@ -2544,6 +2592,7 @@ def run() -> None:
                         "followup_round": followup_round,
                         "wake_rms": round(turn_wake_rms, 1),
                         "laute_sprache_s": round(turn_loud_chunks * _chunk_sec, 2),
+                        "deckel_verlaengert": turn_deckel_verlaengert,
                         **_signal_stats(turn_rms, turn_frames_speech, turn_frames_total),
                         **sprach_vad.als_log(_chunk_sec),
                         **_dsp_sprachenergie(state_start),
@@ -2960,6 +3009,8 @@ def run() -> None:
                         turn_ein_satz = False
                         turn_speech_chunks = 0
                         turn_loud_chunks = 0
+                        turn_laut_zuletzt = 0
+                        turn_deckel_verlaengert = False
                         turn_rms = []
                         turn_frames_speech = 0
                         turn_frames_total = 0
@@ -3771,6 +3822,8 @@ def run() -> None:
                         turn_ein_satz = True
                         turn_speech_chunks = 0
                         turn_loud_chunks = 0
+                        turn_laut_zuletzt = 0
+                        turn_deckel_verlaengert = False
                         turn_wake_rms = 0.0
                         nur_wakewort_runde = False
                         turn_rms = []
@@ -3863,6 +3916,8 @@ def run() -> None:
                         turn_ein_satz = False
                         turn_speech_chunks = 0
                         turn_loud_chunks = 0
+                        turn_laut_zuletzt = 0
+                        turn_deckel_verlaengert = False
                         turn_rms = []
                         turn_frames_speech = 0
                         turn_frames_total = 0

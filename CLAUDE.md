@@ -1447,6 +1447,16 @@ feuerte (langer Streak). Dann kein „Ja?“, der Pre-Roll zählt als Sprache,
 Kommando-Nachlauf; `ack` trägt `befehl_im_wakeclip`. Erfindet Qwen Wörter,
 holt `_ist_nur_wakewort` das „Ja?“ nach. Tests: `tests/test_ack_echo.py`.
 
+**Langer Auftrag ohne Pause (seit 2026-12-13).** Am Kommando-Deckel (8 s)
+wird nicht geschnitten, solange die letzte laute Sprache (≥ 25 % des
+Wakewort-Pegels) höchstens 1 s zurückliegt: einmal auf den Dialog-Deckel
+(30 s), Nachlauf bleibt 1 s, nie beim Barge-in (`_deckel_verlaengern`,
+endpoint.log `deckel_verlaengert`). Anlass: man spricht nach „Gaston“
+inzwischen einfach weiter; seit 2026-11-08 endeten 12 von 141
+Kommando-Aufnahmen am Deckel, fast alle lange Brain-Aufträge mitten im Satz
+abgeschnitten. Bewusst nicht gegen das Archiv vermessen (Jochen). Tests:
+`tests/test_deckel_verlaengern.py`.
+
 **Follow-up ohne Sprache endet nach 10 s** (`_FOLLOWUP_START_SEC`, seit
 2026-10-15), vorher erst am 30-s-Deckel (Jochen: „bleibt sehr lang aktiv“).
 Die Grenze ist geschätzt, nicht gegen ein Archiv gemessen: Follow-up-Aufnahmen
