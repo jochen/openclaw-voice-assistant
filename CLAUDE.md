@@ -1175,6 +1175,16 @@ gerechnet ist (`SatzPuffer.gerechnet`). Prüfstand `tools/satz_planer_probe.py`
 +0,8–1,9 s Pause je Satzgrenze. `satz_planer_bremse` (zusätzliche Reserve
 je erzeugter Sekunde) brachte wenig und bleibt 0. Auswerten am Betriebs-
 Protokoll gegen die Zeit davor, Rückweg: Zeile aus `config.yaml`.
+**Stotterer-Marke (seit 2026-12-19, Jochen):** „Gaston, halte fest, da war
+ein Stotterer“ (auch „gestottert“, „Aussetzer“, „gehakt“; keine Frage,
+nicht per Barge-in, auch im Follow-up) sichert ohne Brain die letzte
+Antwort-Aufnahme (`last_reply.wav`, sonst bei der nächsten Antwort
+überschrieben) und die Planer-Zeilen der letzten 5 min nach
+`voice/stotterer/` (`services/stotter_marke.py`). Hört man den Haken in der
+Aufnahme, steckt er in der Synthese, sonst in der Wiedergabe. Anlass: ein
+gehörter Stotterer am 19.12. um 17:51 ohne gemessene Auffüllung, Aufnahme
+schon weg. Gegen 59 594 Sätze: kein Treffer. Tests:
+`tests/test_stotter_marke.py`.
 
 Hörprobe 2026-11-22 (gerechnet aus gemessenen Zeiten des Dienstes): naiv 12
 Aussetzer im Satz; mit Planer keine, Pausen an den Satzgrenzen. Jochen: „mit

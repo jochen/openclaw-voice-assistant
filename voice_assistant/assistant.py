@@ -78,7 +78,7 @@ from voice_assistant.services.sprecher_verifikation import SprecherVerifikation
 from voice_assistant.services.mood import MoodAnalyzer
 from voice_assistant.services.enroll_server import start_enroll_server
 from voice_assistant.services.speak_server import start_announce_worker, start_speak_server
-from voice_assistant.services import mikro_parser, musik_parser, timer_parser
+from voice_assistant.services import mikro_parser, musik_parser, stotter_marke, timer_parser
 from voice_assistant.services.kuechentimer import STOPP_NACHLAUF_S as TIMER_STOPP_NACHLAUF_S
 from voice_assistant.services.kuechentimer import ist_stopp as ist_timer_stopp
 from voice_assistant.services.voice_control import VoiceController
@@ -2821,6 +2821,40 @@ def run() -> None:
                                 "transcript": text, "aktion": "klingeln_aus",
                                 "speaker": v.name, "speaker_status": v.status}))
                         speaker.speak("Okay.")
+                        leds.set_phase(LED_IDLE)
+                        followup_round = 0
+                        unklar_round = 0
+                        pending_reply_text[0] = None
+                        state = STATE_PAUSE
+                        state_start = time.time()
+                    elif (not war_bargein and pending_timer is None
+                          and stotter_marke.erkannt(text)):
+                        # --- „Gaston, halte fest, da war ein Stotterer“ ---
+                        # (services/stotter_marke.py, Jochen 2026-12-19):
+                        # sichert die letzte Antwort-Aufnahme und die
+                        # Planer-Zeilen, bevor eine neue Antwort sie
+                        # überschreibt. Auch im Follow-up, nicht per Barge-in.
+                        bargein_abgebrochen_audio = None
+                        _flush_endpoint(text, ausgang="stotterer")
+                        try:
+                            from voice_assistant.config import (
+                                LAST_REPLY_TXT, LAST_REPLY_WAV, SATZ_PLANER_PROTOKOLL)
+                            marke = stotter_marke.festhalten(
+                                text, workspace=WORKSPACE, antwort_wav=LAST_REPLY_WAV,
+                                antwort_txt=LAST_REPLY_TXT, planer_log=SATZ_PLANER_PROTOKOLL,
+                                followup_round=followup_round, satellit=_satelliten_turn())
+                            print(f"[{now:.1f}s] 📌 Stotterer festgehalten: "
+                                  f"{marke.get('antwort_wav')} "
+                                  f"(Antwort {marke.get('antwort_alter_s')} s alt, "
+                                  f"{len(marke['saetze'])} Planer-Zeilen)")
+                            quittung = "Notiert."
+                        except Exception as exc:
+                            print(f"[{now:.1f}s] ⚠️  Stotterer festhalten: {exc}")
+                            quittung = "Das konnte ich nicht festhalten."
+                        _log_outcome("stotterer", transcript=text)
+                        _sprecher_nachtragen(turn_spk_q, turn_mood_q, current_wakeword.bundle,
+                                             time.time(), lambda v: None)
+                        speaker.speak(quittung)
                         leds.set_phase(LED_IDLE)
                         followup_round = 0
                         unklar_round = 0
