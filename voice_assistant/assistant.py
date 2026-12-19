@@ -2837,11 +2837,11 @@ def run() -> None:
                         bargein_abgebrochen_audio = None
                         _flush_endpoint(text, ausgang="stotterer")
                         try:
-                            from voice_assistant.config import (
-                                LAST_REPLY_TXT, LAST_REPLY_WAV, SATZ_PLANER_PROTOKOLL)
+                            from voice_assistant import config as _cfg
                             marke = stotter_marke.festhalten(
-                                text, workspace=WORKSPACE, antwort_wav=LAST_REPLY_WAV,
-                                antwort_txt=LAST_REPLY_TXT, planer_log=SATZ_PLANER_PROTOKOLL,
+                                text, workspace=WORKSPACE, antwort_wav=_cfg.LAST_REPLY_WAV,
+                                antwort_txt=_cfg.LAST_REPLY_TXT,
+                                planer_log=_cfg.SATZ_PLANER_PROTOKOLL,
                                 followup_round=followup_round, satellit=_satelliten_turn())
                             print(f"[{now:.1f}s] 📌 Stotterer festgehalten: "
                                   f"{marke.get('antwort_wav')} "

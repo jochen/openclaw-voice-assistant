@@ -56,5 +56,20 @@ class FesthaltenTest(unittest.TestCase):
             self.assertEqual(z["saetze"], [])
 
 
+class RunImportTest(unittest.TestCase):
+    """2026-12-19: ein ``from config import SATZ_PLANER_PROTOKOLL`` im Zweig
+    machte den Namen in ganz run() lokal → UnboundLocalError beim Start."""
+
+    def test_run_ueberdeckt_keine_config_namen(self):
+        import symtable
+
+        from voice_assistant import assistant, config
+        tab = symtable.symtable(open(assistant.__file__).read(), assistant.__file__, "exec")
+        run = next(t for t in tab.get_children() if t.get_name() == "run")
+        modul = {n for n in dir(config) if n.isupper()}
+        lokal = {s.get_name() for s in run.get_symbols() if s.is_local() and s.is_imported()}
+        self.assertEqual(lokal & modul, set())
+
+
 if __name__ == "__main__":
     unittest.main()
