@@ -1464,7 +1464,11 @@ Wakewort-Pegels) höchstens 1 s zurückliegt: einmal auf den Dialog-Deckel
 endpoint.log `deckel_verlaengert`). Anlass: man spricht nach „Gaston“
 inzwischen einfach weiter; seit 2026-11-08 endeten 12 von 141
 Kommando-Aufnahmen am Deckel, fast alle lange Brain-Aufträge mitten im Satz
-abgeschnitten. Bewusst nicht gegen das Archiv vermessen (Jochen). Tests:
+abgeschnitten. Bewusst nicht gegen das Archiv vermessen (Jochen). **Seit
+2026-12-19 nur, wenn bis zum Deckel mindestens die Hälfte laute Sprache
+war** (`_DECKEL_MIN_LAUT_ANTEIL`): „So, spiel die Musik weiter.“, 5 s fast
+Stille, ein Geräusch am Deckel verlängerte um 3,6 s (Anteil 0,10). Die 19
+abgeschnittenen echten Aufträge im endpoint.log lagen bei 0,60–0,87. Tests:
 `tests/test_deckel_verlaengern.py`.
 
 **Follow-up ohne Sprache endet nach 10 s** (`_FOLLOWUP_START_SEC`, seit

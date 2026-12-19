@@ -383,21 +383,32 @@ def _save_trigger_audio(audio_chunks: list, bundle: str, kind: str, trigger_id: 
 # der Nachlauf bleibt 1 s. Nicht gegen das Archiv vermessen (Jochen:
 # „einfach und klar“).
 _DECKEL_NOCH_LAUT_SEC = 1.0
+# Und nur, wenn bis zum Deckel mindestens die Hälfte laut gesprochen wurde.
+# Anlass 2026-12-19 17:39: „So, spiel die Musik weiter.“, danach 5 s fast
+# Stille, ein lautes Geräusch bei ~9 s machte den Kommando-Modus erst am Deckel
+# scharf, und die Regel oben verlängerte um 3,6 s (laut 0,84 s von 8). Über
+# alle Deckel-Fälle im endpoint.log: die 19 abgeschnittenen echten Aufträge
+# lagen bei 0,60–0,87, dieser Fall bei 0,10, der Fehltrigger 15:49 bei ~0,4.
+_DECKEL_MIN_LAUT_ANTEIL = 0.5
 
 
 def _deckel_verlaengern(
-    turn_mode: str, schon_verlaengert: bool, bargein_round: int, seit_laut_s: float
+    turn_mode: str, schon_verlaengert: bool, bargein_round: int, seit_laut_s: float,
+    laut_s: float = 0.0, aufnahme_s: float = 0.0,
 ) -> bool:
-    """Kommando-Aufnahme am Deckel, aber der Sprecher redet noch: weiter.
+    """Kommando-Aufnahme am Deckel, aber der Sprecher diktiert noch: weiter.
 
     Einmal je Aufnahme, auf den Dialog-Deckel. Nicht beim Barge-in (der ist
-    nur Abbruch, kein Auftrag).
+    nur Abbruch, kein Auftrag). laut_s: laute Sprache seit dem Trigger,
+    aufnahme_s: Aufnahmezeit seit dem Trigger (ohne Pre-Roll).
     """
     return (
         turn_mode == "kommando"
         and not schon_verlaengert
         and not bargein_round
         and seit_laut_s <= _DECKEL_NOCH_LAUT_SEC
+        and aufnahme_s > 0
+        and laut_s >= _DECKEL_MIN_LAUT_ANTEIL * aufnahme_s
     )
 
 
@@ -2559,6 +2570,8 @@ def run() -> None:
                 if timeout and _deckel_verlaengern(
                     turn_mode, turn_deckel_verlaengert, bargein_round,
                     (len(recorded_chunks) - turn_laut_zuletzt) * _chunk_sec,
+                    turn_loud_chunks * _chunk_sec,
+                    (len(recorded_chunks) - pre_roll_chunks) * _chunk_sec,
                 ):
                     turn_deckel_verlaengert = True
                     turn_max_sec = RECORDING_MAX_SEC
