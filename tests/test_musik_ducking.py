@@ -514,5 +514,61 @@ class MusikGestartetTest(unittest.TestCase):
         self.assertFalse(d.musik_gestartet())
 
 
+class NachholenTest(unittest.TestCase):
+    """Erstes duck ohne Antwort wird nachgeholt (2026-12-19 17:51)."""
+
+    def _timeout_beim_ruf(self):
+        d, bridge = _bauen()
+        bridge.kaputt = True
+        d.zustand(STATE_RECORDING, False)
+        with self.assertLogs("voice_assistant.services.musik_ducking", "WARNING"):
+            _thread(d)
+        bridge.kaputt = False
+        return d, bridge
+
+    def test_nach_der_frist_mit_seit(self):
+        from voice_assistant.services import musik_ducking
+        d, bridge = self._timeout_beim_ruf()
+        _thread(d)                                   # Frist noch nicht um
+        self.assertEqual(bridge.aufrufe, [])
+        d._letztes_duck -= musik_ducking._NACHHOLEN_S + 1
+        _thread(d)
+        self.assertEqual(bridge.was(), [("duck", None)])
+        self.assertAlmostEqual(bridge.aufrufe[0][1]["seit"], d._turn_seit, places=2)
+        self.assertTrue(d._turn_gedaempft)
+        d.zustand(STATE_LISTENING, False)
+        _thread(d)
+        self.assertEqual(bridge.was(), [("duck", None), ("unduck", "gaston")])
+
+    def test_nach_der_denkpause_beim_naechsten_satz(self):
+        from voice_assistant.services import musik_ducking
+        d, bridge = self._timeout_beim_ruf()
+        d.zustand(STATE_WAITING, False, False)
+        d._ausgabe_zuletzt -= musik_ducking._HALTEN + 1
+        d.zustand(STATE_WAITING, False, False)       # Brain denkt
+        _thread(d)
+        d.zustand(STATE_WAITING, False, True)        # Rueckfrage kommt
+        _thread(d)
+        self.assertEqual(bridge.was()[-1], ("duck", None))
+        self.assertIn("seit", bridge.aufrufe[-1][1])
+
+    def test_nichts_spielt_kein_weiterer_versuch(self):
+        from voice_assistant.services import musik_ducking
+        d, bridge = self._timeout_beim_ruf()
+        bridge.spielt = False
+        d._letztes_duck -= musik_ducking._NACHHOLEN_S + 1
+        _thread(d)
+        d._letztes_duck -= musik_ducking._NACHHOLEN_S + 1
+        _thread(d)
+        self.assertEqual([w for w, _ in bridge.aufrufe], ["duck"])
+
+    def test_erfolgreiches_erstes_duck_ohne_seit(self):
+        d, bridge = _bauen()
+        d.zustand(STATE_RECORDING, False)
+        _thread(d)
+        self.assertNotIn("seit", bridge.aufrufe[0][1])
+        self.assertFalse(d._erstes_fehlt)
+
+
 if __name__ == "__main__":
     unittest.main()

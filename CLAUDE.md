@@ -613,7 +613,7 @@ gestartet hat. Bestellt der Brain im Turn neue Musik,
 antwortet die Bridge auf die Erneuerung mit `started_in_turn` (pausiert
 nicht, Lease weg; seit 2026-11-15): Gaston dämpft im Turn nicht mehr und
 schickt kein unduck, die Musik läuft ohne Stille durch. Ältere Bridges nehmen
-die Erneuerung als neues duck, dann gibt Gaston sofort frei. Alle erhaltenen `lease_id`s werden am Ende freigegeben: ob
+die Erneuerung als neues duck, dann gibt Gaston sofort frei. **Erstes duck ohne Antwort wird nachgeholt** (`_NACHHOLEN_S` 3 s, und beim nächsten Satz nach einer Denkpause, seit 2026-12-19): ein Timeout beim Ruf ließ sonst den ganzen Turn laut, auch die Rückfrage (17:51, einziger Timeout in 7 Tagen). Nachgeholt mit `seit` (Zeit des Rufs), damit die Bridge keine Musik dämpft, die erst im Turn bestellt wurde (Feld bei der Bridge angefragt, MemPalace `music-control`). Alle erhaltenen `lease_id`s werden am Ende freigegeben: ob
 ein zweites duck eine neue Lease anlegt, war beim Bau nicht messbar (es lief
 keine Musik). Das Token liegt in einer Datei (`token_file`), nie in der
 config.yaml oder in Logs. Erster Test mit Musik (2026-10-13, Echo

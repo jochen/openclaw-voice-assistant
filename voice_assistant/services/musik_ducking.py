@@ -86,6 +86,15 @@ _QUELLE = "gaston"
 # So lange ohne eigene Ausgabe in STATE_WAITING, bis die Musik wieder hoch
 # darf: haelt sie zwischen zwei Saetzen einer Antwort unten. Geschaetzt.
 _HALTEN = 4.0
+# Erstes duck eines Turns ohne Antwort (Timeout): so oft nachholen, solange
+# gedaempft sein soll. Anlass 2026-12-19 17:51: ein Timeout beim Ruf, die
+# Bridge war ~18 s spaeter wieder da, und weil nur erneuert wird, was das erste
+# duck gedaempft hatte, blieb die Musik den ganzen Turn laut (auch bei der
+# Rueckfrage). Einziger Timeout in 7 Tagen. Nachgeholt wird mit "seit" (Zeit
+# des Rufs): eine Bridge, die das kennt, daempft keine Musik, die erst danach
+# bestellt wurde (sonst waere Musik, die der Brain im Turn startet, bis zum
+# Turn-Ende still). Aeltere Bridges ignorieren das Feld.
+_NACHHOLEN_S = 3.0
 
 
 class MusikDucker:
@@ -121,6 +130,8 @@ class MusikDucker:
         self._turn_neu = False        # der Turn hat noch kein erstes duck gesehen
         self._turn_gedaempft = False  # das erste duck des Turns hat gedaempft
         self._duck_fehler = False     # ein duck ohne Antwort: Lease evtl. unbekannt
+        self._erstes_fehlt = False    # erstes duck des Turns ohne Antwort → nachholen
+        self._turn_seit = 0.0         # Wanduhr beim ersten duck des Turns
         self._ausgabe_zuletzt = 0.0
         self._thread: threading.Thread | None = None
         # Musik-Befehle an dieselbe Bridge (musik_befehle.py), wenn eingeschaltet.
@@ -237,9 +248,14 @@ class MusikDucker:
                 if not self._leases:
                     with self._cv:
                         self._duck_raum = self._turn_raum
-                self._duck()
+                self._turn_seit = time.time()
+                antwort = self._duck()
+                self._erstes_fehlt = antwort is None and not self._leases
                 self._turn_gedaempft = bool(self._leases)
                 self._lief_beim_ruf = self.spielende_raeume()
+            elif self._erstes_fehlt:
+                if erstes or time.monotonic() - self._letztes_duck >= _NACHHOLEN_S:
+                    self._nachholen()
             elif erstes:
                 # Nach der Denkpause nur, was der Turn selbst gedaempft hatte:
                 # Musik, die Gaston in diesem Turn gestartet hat, bleibt laut.
@@ -251,7 +267,18 @@ class MusikDucker:
             if not turn:
                 self._lief_beim_ruf = None
                 self._turn_gedaempft = False
+                self._erstes_fehlt = False
             self._freigeben("Denkpause" if turn else "Ende")
+
+    def _nachholen(self) -> None:
+        """Das erste duck des Turns kam nicht an (_NACHHOLEN_S)."""
+        antwort = self._duck(seit=self._turn_seit)
+        if antwort is None:
+            return
+        self._erstes_fehlt = False
+        self._turn_gedaempft = bool(self._leases)
+        log.info("Musik %s: erstes duck nachgeholt (%s)", self._duck_raum,
+                 "gedaempft" if self._leases else antwort.get("reason"))
 
     def _freigeben(self, anlass: str) -> None:
         leases, self._leases = self._leases, []
@@ -267,9 +294,12 @@ class MusikDucker:
         log.info("Musik %s freigegeben (%s, %.0f ms): %s", self._duck_raum, anlass,
                  (time.monotonic() - t0) * 1000, antwort)
 
-    def _duck(self) -> None:
+    def _duck(self, seit: float | None = None) -> dict | None:
+        """Antwort der Bridge, None ohne Antwort."""
         self._letztes_duck = time.monotonic()
         body: dict = {"source": _QUELLE, "timeout_s": self._lease_s}
+        if seit is not None:
+            body["seit"] = round(seit, 3)
         if self._leases:
             body["lease_id"] = self._leases[-1]
         if self._level is not None:
@@ -278,7 +308,7 @@ class MusikDucker:
         antwort = self._aufruf("duck", body)
         if antwort is None:
             self._duck_fehler = True
-            return
+            return None
         if antwort.get("ducked") and antwort.get("lease_id"):
             erstes = not self._leases
             if not erstes and not (antwort.get("renewed") or antwort.get("already_ducked")):
@@ -295,7 +325,7 @@ class MusikDucker:
                 self._leases.append(str(antwort["lease_id"]))
                 self._turn_gedaempft = False
                 self._freigeben("Musik im Turn neu gestartet")
-                return
+                return antwort
             lease = str(antwort["lease_id"])
             if lease not in self._leases:
                 self._leases.append(lease)
@@ -313,6 +343,7 @@ class MusikDucker:
             self._turn_gedaempft = False
         elif not self._leases:
             log.debug("Musik %s nicht gedaempft: %s", self._duck_raum, antwort.get("reason"))
+        return antwort
 
     def spielende_raeume(self, timeout: float | None = None) -> set[str] | None:
         """Raeume, in denen gerade Musik laeuft; None, wenn die Bridge nicht antwortet."""
