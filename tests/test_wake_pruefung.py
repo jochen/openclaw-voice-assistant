@@ -215,5 +215,15 @@ class AnfangAutoTest(unittest.TestCase):
         self.assertEqual(entscheid(ab[0], False), DURCH)
 
 
+class FristProfilTest(unittest.TestCase):
+    """wake_pruefung.frist_s je Profil (Fablab 3 s seit 2026-12-19)."""
+
+    def test_default_und_profil(self):
+        from voice_assistant.config import _parse_profile
+        self.assertEqual(_parse_profile("x", {"mode": "local"}).wake_pruefung.frist_s, 2.0)
+        p = _parse_profile("x", {"mode": "local", "wake_pruefung": {"frist_s": 3}})
+        self.assertEqual(p.wake_pruefung.frist_s, 3.0)
+
+
 if __name__ == "__main__":
     unittest.main()

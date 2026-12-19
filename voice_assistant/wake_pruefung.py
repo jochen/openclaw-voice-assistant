@@ -91,7 +91,12 @@ from voice_assistant.services.stt import chunks_to_wav_bytes
 STATUS = "schatten"
 STATUS_SCHRANKE = "schranke"
 # So lange wartet die Aufnahme höchstens auf das Urteil, danach durch.
-# Gemessen max 1,27 s über 74 Trigger.
+# Gemessen max 1,27 s über 74 Trigger (daheim). Default; je Profil
+# ``wake_pruefung.frist_s``. Fablab (Qwen auf Tesla M60) 2026-12-09..19:
+# geprüft in 1,1–2,0 s, 6 von 24 Triggern liefen in die Frist, 3 davon
+# Gespräch — lange Clips brauchen länger (mehr Text), die Frist traf also
+# gerade die Fehlauslöser; das späte Urteil hätte 2 der 3 verworfen. Dort
+# seit 2026-12-19 3 s (Jochen).
 SCHRANKE_FRIST_SEC = 2.0
 
 # Ergebnisse von entscheid()

@@ -128,7 +128,7 @@ from voice_assistant.anrede import anrede_im_text
 from voice_assistant.bargein import BargeInDetector, BargeInHit, BargeInMiss
 from voice_assistant.nearmiss_shadow import NearMissShadow
 from voice_assistant.wake_pruefung import (
-    SCHRANKE_FRIST_SEC as _SCHRANKE_FRIST, TIMEOUT_SEC as _PRUEF_TIMEOUT,
+    TIMEOUT_SEC as _PRUEF_TIMEOUT,
     VERWORFEN as _SCHRANKE_VERWORFEN, WARTEN as _SCHRANKE_WARTEN,
     WakePruefung, entscheid as _schranke_entscheid, woerter_nach_wakewort,
 )
@@ -1739,7 +1739,7 @@ def run() -> None:
         if wake_pruefung.schranke:
             print(f"🚧 Wake-Schranke aktiv: Anfang {_anfaenge} "
                   f"≥ {profile.wake_pruefung.anfang_grenze}, sonst Near-Miss "
-                  f"(Ausfall/Frist {_SCHRANKE_FRIST:.0f} s → durch)")
+                  f"(Ausfall/Frist {profile.wake_pruefung.frist_s:g} s → durch)")
         else:
             print(f"🔎 Wake-Prüfung im Schatten aktiv (Fläche ≥ {profile.wake_pruefung.flaeche_grenze}"
                   " oder Qwen hört das Wort"
@@ -2178,7 +2178,7 @@ def run() -> None:
                             if wake_pruefung is not None and wake_pruefung.schranke:
                                 schranke_urteil = wake_pruefung.start(trigger_event, list(wake_ring))
                                 schranke_t0 = now
-                                schranke_frist = now + _SCHRANKE_FRIST
+                                schranke_frist = now + profile.wake_pruefung.frist_s
                                 schranke_event = trigger_event
                                 schranke_chunks = list(wake_ring)
                             else:
@@ -2340,7 +2340,7 @@ def run() -> None:
                         if wake_pruefung is not None and wake_pruefung.schranke:
                             schranke_urteil = wake_pruefung.start(trigger_event, list(wake_ring))
                             schranke_t0 = now
-                            schranke_frist = now + _SCHRANKE_FRIST
+                            schranke_frist = now + profile.wake_pruefung.frist_s
                             schranke_event = trigger_event
                             schranke_chunks = list(wake_ring)
                         else:

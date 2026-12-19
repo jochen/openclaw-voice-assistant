@@ -1598,7 +1598,7 @@ Log). `followup_archivieren` legt Follow-ups als `*_followup<n>.wav` ab
 Rufe alle ≥ −5,05, Fehlauslöser alle ≤ −8,2 (Zahlen in
 `WAKEWORD_PROCESS.md`, „Schranke Anfangs-Maß“). Die Aufnahme läuft während
 der Prüfung weiter; nur „Ja?“ und das Aufnahme-Ende warten (`schranke_wartet`
-in STATE_RECORDING, höchstens `SCHRANKE_FRIST_SEC` 2 s). Ausfall von Qwen
+in STATE_RECORDING, höchstens `wake_pruefung.frist_s`, Default 2 s; Fablab seit 2026-12-19 3 s: dort dauert die Prüfung 1,1–2,0 s, lange Gesprächs-Clips länger als kurze Rufe, und 3 von 6 Frist-Fällen waren Gespräch). Ausfall von Qwen
 oder Frist → durch, ein toter Dienst darf keine Rufe kosten. Verworfen →
 Near-Miss mit `failed_on: "anfang"` (Jochen: „auf jeden Fall log, mit
 Grund“), Trigger-Zeile und Wake-Clip entstehen erst nach dem Urteil. Rückweg:

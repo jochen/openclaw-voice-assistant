@@ -632,12 +632,16 @@ class WakePruefungConfig:
     anfang_grenze: log P, unter der das Anfangs-Maß verworfen hätte.
     schranke: das Anfangs-Maß verwirft wirklich (seit 2026-11-08); braucht
     ``anfang``. Verworfene Trigger werden Near-Miss mit failed_on "anfang".
+    frist_s: so lange warten "Ja?" und Aufnahme-Ende höchstens auf das Urteil,
+    danach durch (seit 2026-12-19 je Profil; Fablab 3 s, siehe
+    wake_pruefung.SCHRANKE_FRIST_SEC).
     """
     enabled: bool = False
     flaeche_grenze: float = 2.7
     anfang: str = ""
     anfang_grenze: float = -4.0
     schranke: bool = False
+    frist_s: float = 2.0
 
 
 @dataclass
@@ -1305,6 +1309,7 @@ def _parse_profile(name: str, raw: dict[str, Any]) -> Profile:
         anfang=str(wp_raw.get("anfang", _dwp.anfang) or ""),
         anfang_grenze=float(wp_raw.get("anfang_grenze", _dwp.anfang_grenze)),
         schranke=bool(wp_raw.get("schranke", _dwp.schranke)),
+        frist_s=float(wp_raw.get("frist_s", _dwp.frist_s)),
     )
 
     md_raw = raw.get("musik_ducking") or {}
