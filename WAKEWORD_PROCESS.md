@@ -7,7 +7,7 @@ dazu und wächst nach unten.
 
 ## Stand (2026-12-07)
 
-- **Runde 8: Ensemble aller vier Läufe im Live-Versuch seit 2026-12-07** (Jochen), Abbruchregel im Abschnitt „Live-Versuch Ensemble“. Kein Rezept hielt die Schranke: alle Kandidaten
+- **Runde 8: Ensemble aller vier Läufe live seit 2026-12-07** (Jochen); Auswertung 2026-12-19: 2 Fehltrigger nach Ohr in 11,8 Tagen (l2: 1 in 25), Abbruchregel (≥ 3 in 7 Tagen) nicht erreicht, halb so viele verlorene Rufe — bleibt. Abschnitt „Live-Versuch Ensemble“, Ergebnis. Kein Rezept hielt die Schranke: alle Kandidaten
   gewinnen Recall, verfehlen aber FP/h (bis 0,75 statt ≤ 0,5). Nur das
   Ensemble aller vier Läufe hält jede Zeile (nicht vorab als Regel
   formuliert). Abschnitt
@@ -2090,3 +2090,33 @@ Vergleich l2, `wake_live_bilanz 2026-11-13T21:50 2026-12-07T22:00`
 - Rückweg l2: `git checkout 3a45763 --
   models/wakewords/gaston/{gaston.tflite,gaston.onnx,gaston.onnx.data,manifest.yaml}`,
   die vier `gaston_r8*.tflite` entfernen, Korpus sichern, Neustart.
+
+#### Ergebnis (Auswertung 2026-12-19, 07.12. 22:15 – 19.12. ~18:00, 11,8 Tage)
+
+Frische Triage (`wake_triage --seit 13 --auch-trigger`), dann nur gehört,
+was das Transkript des Turns nicht klärt (Review `ensemble_2026-12-19`,
+8 Clips, nach Wichtigkeit gruppiert):
+
+| je Tag | l2 (25 Tage) | Ensemble (11,8 Tage) |
+|---|---|---|
+| Trigger gesamt (nach Schranke) | 5,3 | 5,2 (61) |
+| Trigger kein Ruf (Ohr) | 0,04 (1) | 0,17 (2: 13.12. 22:55, 19.12. 15:49; dazu 1 unklar 19.12. 15:25) |
+| Near-Miss echter Ruf (STT-Triage) | 1,84 | 0,93 (11) |
+
+- 58 der 61 Trigger echte Rufe: 53 nach Transkript des Turns
+  („Gaston, stell einen Timer …“, „Das Lied gefällt mir.“), 2 gehört
+  (09.12. 00:37 geflüstertes „Gaston, gute Nacht“, STT „Guten Abend“;
+  13.12. 09:35 Petra, danach nichts).
+- **Abbruchregel nicht erreicht:** in den ersten 7 Tagen 1 Fehltrigger nach
+  Ohr, über die ganze Zeit 2. Das Ensemble bleibt.
+- Preis gegen l2: etwa viermal so viele Fehltrigger je Tag (2 statt
+  rechnerisch 0,5 in derselben Zeit), beide in Gesprächen am Tisch
+  (Anfangs-Maß −5,1 und −5,6, knapp über der Grenze −6,5). Gewinn: halb so
+  viele Rufe, die wiederholt werden müssen.
+- Schranke: 3 verworfene Rufe mit Wiederholung binnen 20 s gehört — 2 echte
+  Rufe (18.12. 01:21 „Gaston, gute Nacht“, Anfang −9,5; 19.12. 17:36,
+  −12,2), 1 kein Ruf (15.12. 08:20 „das kommt davon“). Die übrigen 56
+  Verwerfungen nicht gehört (keine Wiederholung, Anfang −13 bis −28, STT
+  ohne „Gaston“).
+- Jochens Beobachtung: der geflüsterte Nachtruf ist sehr leise
+  (wake_rms 348 bei Raum 35), obwohl es still war.
