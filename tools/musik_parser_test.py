@@ -34,6 +34,11 @@ Messreihe
                 Der verpasste ist „Das nächste Licht bitte.“ (Lied verhört),
                 gewollt. Dünn: echte Befehle nur stop/next/resume, keiner
                 für pause, previous, lauter, leiser.
+    2026-12-19  Nachzug aus dem endpoint.log: „Musikstop“/„Musikpause“
+                (zusammengeschrieben), „setz die Musik fort“, „des Lieds“
+                echte Sätze   718 richtig / 1 verpasst / 0 FALSCH  (719 Fälle, 21 Befehle)
+                Gegen 59 592 Sätze (endpoint.log + alle Testsets) ändern
+                sich genau die fünf gemeinten Fälle.
 """
 
 from __future__ import annotations

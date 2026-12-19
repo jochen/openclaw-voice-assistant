@@ -34,6 +34,11 @@ class TranskriptTest(unittest.TestCase):
             ("Stop, bitte die Musik.", STOP, None),
             ("Gaston, spielt die Musik weiter.", RESUME, None),
             ("Nächster. Nächstes Lied.", NEXT, None),
+            # 2026-12-19 nachgezogen: zusammengeschrieben, „fort“, Genitiv
+            ("Gaston, Musikstop.", STOP, None),
+            ("Musikpause.", PAUSE, None),
+            ("Gaston, setz die Musik fort.", RESUME, None),
+            ("Überspringen des Lieds.", NEXT, None),
         ):
             b = parse(text)
             self.assertIsNotNone(b, text)
@@ -50,6 +55,9 @@ class TranskriptTest(unittest.TestCase):
             "Gaston, spiel nach dem Lied bitte die gleichen die die Lieder von der gleichen CD ab.",
             "Okay. Machen wir weiter. Gross. Stopp.",
             "Gaston, konntest du das Lied schon herunterladen?",
+            "Gaston, Musikprobe.",             # nur die festen Zusammensetzungen
+            "Das Lied gefällt mir.",
+            "Mach bitte etwas lauter.",        # ohne Anker
         ):
             self.assertIsNone(parse(text), text)
 

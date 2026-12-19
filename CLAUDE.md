@@ -643,7 +643,7 @@ gesagten Raum dort (Vorschlag der Bridge-Seite, Jochen). Log: `musik_turns.log`.
 **Regeländerungen nur gegen `tools/musik_parser_test.py`** (Vorlagen
 `data/musik/de_saetze.jsonl`, echte Sätze privat in
 `testsets/musik_steuerung/`), FALSCH muss 0 bleiben. Echte Befehle gibt es
-bisher nur für stop/next/resume. Tests: `tests/test_musik_parser.py`,
+bisher für stop/next/resume/pause (2026-12-19 nachgezogen: „Musikstop“, „Musikpause“, „setz … fort“, „des Lieds“). Tests: `tests/test_musik_parser.py`,
 `tests/test_musik_befehle.py`.
 
 ### Mikro stumm (`mikro:`, seit 2026-10-19)

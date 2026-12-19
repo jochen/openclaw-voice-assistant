@@ -61,7 +61,14 @@ class MusikBefehl:
 _MAX_WOERTER = 12
 
 _TOKEN = re.compile(r"[a-zäöüß]+")
-_ANKER = {"musik", "lied", "liedchen", "titel", "song", "track"}
+_ANKER = {"musik", "lied", "lieds", "liedes", "liedchen", "titel", "song", "track"}
+# Zusammengeschrieben von der STT („Musikstop.“ 2026-10-19, „Musikpause.“
+# 2026-12-19): das Wort gilt als Anker plus Aktion. Nur diese Formen, nicht
+# jedes „Musik…“ („Musikprobe“ bleibt Gespräch).
+_ZUSAMMEN = {
+    "musikstop": "musik stopp", "musikstopp": "musik stopp",
+    "musikpause": "musik pause", "musikaus": "musik aus",
+}
 _VERNEINUNG = {"nicht", "kein", "keine", "keinen", "nie"}
 _FRAGE = {"wie", "wann", "welche", "welcher", "welches", "welchen", "warum", "wieso",
           "weshalb", "ob", "findest", "wer", "wo", "heißt", "heisst"}
@@ -71,7 +78,7 @@ _AKTIONEN: dict[str, re.Pattern] = {
     STOP: re.compile(r"\bstopp?\w*|\baus\b|\baus(machen|schalten|gemacht)\b"
                      r"|\bhör\w* auf\b|\baufhören\b|\bbeende\w*"),
     PAUSE: re.compile(r"\bpaus\w*"),
-    RESUME: re.compile(r"\bweiter\w*|\bwieder (an|ein)\b"),
+    RESUME: re.compile(r"\bweiter\w*|\bwieder (an|ein)\b|\bfort\b|\bfortsetz\w*|\bfortfahren\b"),
     NEXT: re.compile(r"\bnächst\w*|\bnaechst\w*|\büberspr\w*|\bskip\w*"),
     PREVIOUS: re.compile(r"\bvorherig\w*|\bdavor\b|\bzurück\b"),
     LAUTER: re.compile(r"\blauter\b"),
@@ -86,6 +93,8 @@ def parse(text: str) -> MusikBefehl | None:
     if not text:
         return None
     klein = text.lower()
+    for zusammen, getrennt in _ZUSAMMEN.items():
+        klein = re.sub(rf"\b{zusammen}\b", getrennt, klein)
     woerter = _TOKEN.findall(klein)
     if not woerter or len(woerter) > _MAX_WOERTER:
         return None
