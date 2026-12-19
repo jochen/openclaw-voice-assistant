@@ -39,6 +39,11 @@ Messreihe
                 echte Sätze   718 richtig / 1 verpasst / 0 FALSCH  (719 Fälle, 21 Befehle)
                 Gegen 59 592 Sätze (endpoint.log + alle Testsets) ändern
                 sich genau die fünf gemeinten Fälle.
+    2026-12-19  like/dislike („Das Lied gefällt mir (nicht).“, Bridge 6ee0ba8)
+                echte Sätze   718 richtig / 1 verpasst / 0 FALSCH  (719 Fälle, 25 Befehle)
+                Ein Auto-Label vom 14.10. („Das Dorf. Ja. Das Lied gefällt
+                mir.“, damals nur Steuerbefehle) auf like umgelabelt. Gegen
+                59 594 Sätze ändern sich nur sieben „…Lied gefällt mir“-Sätze.
 """
 
 from __future__ import annotations

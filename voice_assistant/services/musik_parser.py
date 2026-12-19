@@ -33,6 +33,14 @@ Regeln, alle bewusst streng:
   Anker: kurz genug, dass nichts anderes gemeint sein kann.
 - „Das nächste Licht bitte.“ (14.10., verhörtes „Lied“) wird bewusst
   verpasst: ohne Anker kein Befehl, und Licht schaltet hier nie etwas.
+- **„gefällt mir“ / „gefällt mir nicht“** (seit 2026-12-19): like/dislike
+  des laufenden Lieds (Bridge: Historie + Jellyfin-Favorit des Sprechers,
+  ändert nie die Wiedergabe; MemPalace music-control, Drawer 40cb98e4…).
+  Häufigster Musik-Satz am Brain (6× seit November), und der Brain rief das
+  Werkzeug dort mehrfach auf, einmal schon beim nächsten Lied. Mit Anker
+  („Das gefällt mir.“ allein kann der Fernseher sein), nur mit „mir“
+  („Gefällt dir das Lied?“). Das „nicht“ direkt hinter „gefällt mir“ ist die
+  einzige Verneinung, die nicht ablehnt; jedes weitere „nicht“/„kein“ schon.
 
 Messung: tools/musik_parser_test.py (Vorlagen data/musik/de_saetze.jsonl,
 echte Sätze privat in testsets/musik_steuerung/).
@@ -50,6 +58,8 @@ NEXT = "next"
 PREVIOUS = "previous"
 LAUTER = "volume_up"
 LEISER = "volume_down"
+LIKE = "like"
+DISLIKE = "dislike"
 
 
 @dataclass
@@ -83,6 +93,8 @@ _AKTIONEN: dict[str, re.Pattern] = {
     PREVIOUS: re.compile(r"\bvorherig\w*|\bdavor\b|\bzurück\b"),
     LAUTER: re.compile(r"\blauter\b"),
     LEISER: re.compile(r"\bleiser\b"),
+    LIKE: re.compile(r"\bgef(ä|ae)llt mir\b(?! nicht\b)"),
+    DISLIKE: re.compile(r"\bgef(ä|ae)llt mir nicht\b"),
 }
 
 _RAUM = re.compile(r"\b(?:in der|in dem|im|am|beim|auf der)\s+([A-Za-zÄÖÜäöüß]+)")
@@ -103,7 +115,10 @@ def parse(text: str) -> MusikBefehl | None:
         return MusikBefehl(PAUSE)
     if not menge & _ANKER:
         return None
-    if menge & _VERNEINUNG or menge & _FRAGE:
+    verneint = [w for w in woerter if w in _VERNEINUNG]
+    if _AKTIONEN[DISLIKE].search(klein):
+        verneint.remove("nicht")       # das eine „gefällt mir nicht“
+    if verneint or menge & _FRAGE:
         return None
     gefunden = [a for a, muster in _AKTIONEN.items() if muster.search(klein)]
     if len(gefunden) != 1:

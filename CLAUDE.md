@@ -643,7 +643,7 @@ gesagten Raum dort (Vorschlag der Bridge-Seite, Jochen). Log: `musik_turns.log`.
 **Regeländerungen nur gegen `tools/musik_parser_test.py`** (Vorlagen
 `data/musik/de_saetze.jsonl`, echte Sätze privat in
 `testsets/musik_steuerung/`), FALSCH muss 0 bleiben. Echte Befehle gibt es
-bisher für stop/next/resume/pause (2026-12-19 nachgezogen: „Musikstop“, „Musikpause“, „setz … fort“, „des Lieds“). Tests: `tests/test_musik_parser.py`,
+bisher für stop/next/resume/pause (2026-12-19 nachgezogen: „Musikstop“, „Musikpause“, „setz … fort“, „des Lieds“). Seit 2026-12-19 auch „Das Lied gefällt mir (nicht)“ → `like`/`dislike` (Bridge: Historie + Jellyfin-Favorit, ändert nie die Wiedergabe); dabei geht der erkannte Sprecher, sonst der Handy-Besitzer, als `requested_by` mit (`_musik_bewerter`). Tests: `tests/test_musik_parser.py`,
 `tests/test_musik_befehle.py`.
 
 ### Mikro stumm (`mikro:`, seit 2026-10-19)

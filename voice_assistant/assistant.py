@@ -450,6 +450,30 @@ def _log_wake_event(meta: dict) -> None:
         print(f"⚠️  wake-log: {exc}")
 
 
+def _musik_bewerter(aktion: str, turn_spk_q, satellit: str | None) -> str | None:
+    """Wer ein Lied bewertet (like/dislike → Jellyfin-Favorit dieses Namens).
+
+    Der erkannte Sprecher, sonst der Besitzer des Handys (Satellit = Person,
+    Jochen 2026-10-14), sonst None (die Bridge erbt den letzten Namen im Raum).
+    Wartet höchstens DIARIZATION_JOIN_TIMEOUT auf die Sprecher-Erkennung (die
+    Verifikation braucht ~50 ms) und legt das Urteil zurück in die Queue:
+    _sprecher_nachtragen holt es danach noch einmal ab.
+    """
+    if aktion not in (musik_parser.LIKE, musik_parser.DISLIKE):
+        return None
+    name = None
+    if turn_spk_q is not None:
+        try:
+            verdict = turn_spk_q.get(timeout=DIARIZATION_JOIN_TIMEOUT)
+        except queue.Empty:
+            verdict = None
+        if verdict is not None:
+            turn_spk_q.put(verdict)
+            if verdict.status == STATUS_BEKANNT:
+                name = verdict.name
+    return name or satellit
+
+
 def _sprecher_nachtragen(turn_spk_q, turn_mood_q, wakeword: str | None, turn_epoch: float,
                          nachher) -> None:
     """Sprecher des Turns im Hintergrund abwarten, current_speaker.json
@@ -2846,7 +2870,10 @@ def run() -> None:
                           and (musik_erg := musik_ducker.befehle.ausfuehren(
                               musik_befehl,
                               _sat_musik_raum.get(audio_source.aktiv)
-                              if _satelliten_turn() else None))
+                              if _satelliten_turn() else None,
+                              _musik_bewerter(
+                                  musik_befehl.aktion, turn_spk_q,
+                                  audio_source.aktiv if _satelliten_turn() else None)))
                           is not None):
                         # --- Musik-Schnellweg: fester Erkenner, kein Modell ---
                         # Die Bedingung FUEHRT den Befehl schon aus: lehnt die

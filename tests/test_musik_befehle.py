@@ -4,7 +4,9 @@ und was geht an den Brain (None)."""
 import unittest
 
 from voice_assistant.services.musik_befehle import MusikBefehle
-from voice_assistant.services.musik_parser import LAUTER, NEXT, PAUSE, RESUME, STOP, MusikBefehl
+from voice_assistant.services.musik_parser import (
+    DISLIKE, LAUTER, LIKE, NEXT, PAUSE, RESUME, STOP, MusikBefehl,
+)
 
 _RAEUME = [{"room": "wohnzimmer", "name": "Wohnzimmer"}, {"room": "kueche", "name": "Küche"},
            {"room": "kachelofen", "name": "Kachelofen"}]
@@ -108,6 +110,53 @@ class MusikBefehleTest(unittest.TestCase):
     def test_letztes_lied(self):
         m, _ = _bauen({"ok": True, "queue_ended": True, "state": "stop"})
         self.assertIn("letzte Lied", m.ausfuehren(MusikBefehl(NEXT)).text)
+
+
+class BewertungTest(unittest.TestCase):
+    """like/dislike (Bridge 6ee0ba8, MemPalace music-control 40cb98e4…)."""
+
+    _LIED = {"title": "Morning Has Broken", "artist": "Cat Stevens"}
+
+    def test_like_mit_sprecher_und_titel(self):
+        m, aufrufe = _bauen({"ok": True, "recorded": "like", "song": self._LIED})
+        e = m.ausfuehren(MusikBefehl(LIKE), requested_by="jochen")
+        self.assertEqual(e.text, "Gemerkt: Morning Has Broken von Cat Stevens.")
+        self.assertEqual(aufrufe, [("wohnzimmer/control", {
+            "action": "like", "source": "gaston", "requested_by": "jochen"})])
+
+    def test_dislike_ohne_sprecher(self):
+        m, aufrufe = _bauen({"ok": True, "recorded": "dislike", "song": self._LIED})
+        e = m.ausfuehren(MusikBefehl(DISLIKE))
+        self.assertEqual(e.text, "Notiert: Morning Has Broken von Cat Stevens gefällt dir nicht.")
+        self.assertNotIn("requested_by", aufrufe[0][1])
+
+    def test_steuerung_schickt_keinen_sprecher(self):
+        m, aufrufe = _bauen({"ok": True})
+        m.ausfuehren(MusikBefehl(STOP), requested_by="jochen")
+        self.assertNotIn("requested_by", aufrufe[0][1])
+
+    def test_ohne_titel_kurz(self):
+        m, _ = _bauen({"ok": True, "recorded": "like"})
+        self.assertEqual(m.ausfuehren(MusikBefehl(LIKE)).text, "Gemerkt.")
+
+    def test_mehrere_raeume_an_den_brain(self):
+        m, _ = _bauen({"ok": False, "reason": "several_rooms_playing", "rooms": ["a", "b"]})
+        self.assertIsNone(m.ausfuehren(MusikBefehl(LIKE)))
+
+    def test_pausiert_im_einen_anderen_raum(self):
+        antworten = iter([
+            {"ok": False, "reason": "not_playing",
+             "playing_in": [{"room": "kachelofen", "state": "pause"}]},
+            {"ok": True, "song": self._LIED},
+        ])
+        aufrufe = []
+
+        def post(url, body):
+            aufrufe.append(url.rsplit("/rooms/", 1)[1])
+            return next(antworten)
+        m = MusikBefehle("http://bridge", "t", "wohnzimmer", post=post, get=lambda url: _RAEUME)
+        self.assertIsNotNone(m.ausfuehren(MusikBefehl(LIKE)))
+        self.assertEqual(aufrufe, ["wohnzimmer/control", "kachelofen/control"])
 
 
 if __name__ == "__main__":

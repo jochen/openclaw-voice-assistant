@@ -27,9 +27,11 @@ der Schnellweg nicht. Ausnahmen mit eigener Antwort: Lautstaerke am Anschlag.
 Die LMS-Player stehen absichtlich auf 100 (Grundpegel am Echo), „lauter“
 endet deshalb meist bei volume_at_max (Bridge 2026-10-18).
 
-requested_by fehlt bewusst: der Sprecher steht erst nach dem Turn fest
-(_sprecher_nachtragen), und die Bridge nimmt sonst den letzten Namen im Raum
-(10 min).
+requested_by fehlt bei der Wiedergabe-Steuerung bewusst: der Sprecher steht
+erst nach dem Turn fest (_sprecher_nachtragen), und die Bridge nimmt sonst
+den letzten Namen im Raum (10 min). Bei like/dislike zählt er (Jellyfin-
+Favorit des Sprechers): der Aufrufer reicht ihn als ``requested_by`` mit,
+wenn er ihn kennt (erkannter Sprecher, sonst der Besitzer des Handys).
 """
 
 from __future__ import annotations
@@ -42,7 +44,7 @@ import urllib.request
 from dataclasses import dataclass
 
 from voice_assistant.services.musik_parser import (
-    LAUTER, LEISER, NEXT, PAUSE, PREVIOUS, RESUME, STOP, MusikBefehl,
+    DISLIKE, LAUTER, LEISER, LIKE, NEXT, PAUSE, PREVIOUS, RESUME, STOP, MusikBefehl,
 )
 
 log = logging.getLogger(__name__)
@@ -57,14 +59,29 @@ _OK_TEXT = {
     PREVIOUS: "Okay.",
     LAUTER: "Lauter.",
     LEISER: "Leiser.",
+    LIKE: "Gemerkt.",
+    DISLIKE: "Notiert.",
 }
 # Aktion -> Zustaende, in denen ein anderer Raum sie annimmt (Bridge: stop
 # braucht play oder pause, pause braucht play).
-_ANDERER_RAUM = {STOP: ("play", "pause"), PAUSE: ("play",)}
+_ANDERER_RAUM = {STOP: ("play", "pause"), PAUSE: ("play",),
+                 LIKE: ("play", "pause"), DISLIKE: ("play", "pause")}
 _ANSCHLAG_TEXT = {
     "volume_at_max": "Lauter geht nur am Echo selbst.",
     "volume_at_min": "Leiser geht nicht.",
 }
+
+
+def _bewertung_text(aktion: str, antwort: dict) -> str | None:
+    """„Gemerkt: <Titel> von <Künstler>.“ (Vorschlag der Bridge-Seite)."""
+    if aktion not in (LIKE, DISLIKE):
+        return None
+    lied = antwort.get("song") or antwort.get("now_playing") or {}
+    titel, kuenstler = lied.get("title"), lied.get("artist")
+    if not titel:
+        return None
+    wer = f"{titel} von {kuenstler}" if kuenstler else titel
+    return f"Gemerkt: {wer}." if aktion == LIKE else f"Notiert: {wer} gefällt dir nicht."
 
 
 @dataclass
@@ -86,7 +103,8 @@ class MusikBefehle:
         self._get = get or self._http_get
 
     def ausfuehren(self, befehl: MusikBefehl,
-                   standard_raum: str | None = None) -> MusikErgebnis | None:
+                   standard_raum: str | None = None,
+                   requested_by: str | None = None) -> MusikErgebnis | None:
         """None = nicht erledigt, der Satz gehoert dem Brain.
 
         standard_raum: Raum ohne gesprochene Raumangabe, sonst der Haupt-Raum
@@ -96,13 +114,13 @@ class MusikBefehle:
                 else self._raum_von(befehl.raum))
         if raum is None:
             return None
-        antwort = self._senden(raum, befehl.aktion)
+        antwort = self._senden(raum, befehl.aktion, requested_by)
         if antwort is None:
             return None
         anderer = self._anderer_raum(befehl, antwort)
         if anderer is not None:
             raum = anderer
-            antwort = self._senden(raum, befehl.aktion)
+            antwort = self._senden(raum, befehl.aktion, requested_by)
             if antwort is None:
                 return None
         ms = (time.monotonic() - t0) * 1000
@@ -110,6 +128,7 @@ class MusikBefehle:
             text = _OK_TEXT[befehl.aktion]
             if antwort.get("queue_ended"):
                 text = "Das war das letzte Lied, die Musik ist aus."
+            text = _bewertung_text(befehl.aktion, antwort) or text
             return MusikErgebnis(text, raum, antwort, ms)
         grund = antwort.get("reason")
         if grund in _ANSCHLAG_TEXT:
@@ -117,10 +136,13 @@ class MusikBefehle:
         log.info("Musik-Befehl %s an %s abgelehnt (%s) → Brain", befehl.aktion, raum, grund)
         return None
 
-    def _senden(self, raum: str, aktion: str) -> dict | None:
+    def _senden(self, raum: str, aktion: str,
+                requested_by: str | None = None) -> dict | None:
+        body = {"action": aktion, "source": _QUELLE}
+        if requested_by and aktion in (LIKE, DISLIKE):
+            body["requested_by"] = requested_by
         try:
-            return self._post(f"{self._url}/api/v1/rooms/{raum}/control",
-                              {"action": aktion, "source": _QUELLE})
+            return self._post(f"{self._url}/api/v1/rooms/{raum}/control", body)
         except Exception as exc:
             log.warning("Musik-Befehl %s an %s: %s → Brain", aktion, raum, exc)
             return None

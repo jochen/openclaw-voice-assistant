@@ -6,7 +6,9 @@ import json
 import os
 import unittest
 
-from voice_assistant.services.musik_parser import NEXT, PAUSE, RESUME, STOP, parse
+from voice_assistant.services.musik_parser import (
+    DISLIKE, LIKE, NEXT, PAUSE, RESUME, STOP, parse,
+)
 
 _VORLAGEN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                          "data", "musik", "de_saetze.jsonl")
@@ -39,6 +41,9 @@ class TranskriptTest(unittest.TestCase):
             ("Musikpause.", PAUSE, None),
             ("Gaston, setz die Musik fort.", RESUME, None),
             ("Überspringen des Lieds.", NEXT, None),
+            ("Das Lied gefällt mir.", LIKE, None),
+            ("Volltreffer. Das Lied gefällt mir. Das müssen wir uns merken.", LIKE, None),
+            ("Das Lied gefällt mir nicht.", DISLIKE, None),
         ):
             b = parse(text)
             self.assertIsNotNone(b, text)
@@ -56,8 +61,12 @@ class TranskriptTest(unittest.TestCase):
             "Okay. Machen wir weiter. Gross. Stopp.",
             "Gaston, konntest du das Lied schon herunterladen?",
             "Gaston, Musikprobe.",             # nur die festen Zusammensetzungen
-            "Das Lied gefällt mir.",
-            "Mach bitte etwas lauter.",        # ohne Anker
+            "Mach bitte etwas lauter.",
+            "Das gefällt mir.",                # ohne Anker: kann der Fernseher sein
+            "Gefällt dir das Lied?",
+            "Das Lied gefällt mir nicht, nächstes Lied.",   # zwei Aktionen → Brain
+            "Das Lied gefällt mir nicht so, kein schönes Lied.",
+            "Das Lied müssen wir uns für später zum Austauschen merken.",        # ohne Anker
         ):
             self.assertIsNone(parse(text), text)
 
