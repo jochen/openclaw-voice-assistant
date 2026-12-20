@@ -94,6 +94,42 @@ class EinspruchTest(unittest.TestCase):
         self.assertEqual(log["vad_raum"], 1000.0)
 
 
+class NachfuehrenTest(unittest.TestCase):
+    """Fablab 2026-12-08: Raum beim Ruf 172, Lasercutter läuft im Follow-up an."""
+
+    def setUp(self):
+        self.sil = FalscherSilero()
+
+    def lauf(self, werte, nachfuehren=True, raum=172.0):
+        e = SprachEntscheider(stats_mit(werte), None, 900, self.sil, schwelle=0.3,
+                              faktor=2.0, nachfuehren=nachfuehren)
+        e.neuer_turn(raum)
+        return e, [e.chunk(CHUNK, 25)[0] for _ in werte]
+
+    def test_luefter_im_followup_wird_ueberstimmt(self):
+        # 2 s Lüfter (1900), WebRTC sagt Sprache, Silero nicht
+        e, aus = self.lauf([(True, 1900.0)] * 25)
+        self.assertTrue(all(aus[:12]))           # erste Sekunde: alter Raumpegel
+        self.assertFalse(any(aus[13:]))          # danach: Raum ≈ Lüfter
+        self.assertGreaterEqual(e.als_log(0.08)["vad_raum_max"], 1900.0)
+
+    def test_ohne_nachfuehren_alte_regel(self):
+        _, aus = self.lauf([(True, 1900.0)] * 25, nachfuehren=False)
+        self.assertTrue(all(aus))
+
+    def test_sprache_im_stillen_raum_bleibt(self):
+        # Sprache mit Pausen: das untere Zehntel bleibt beim Raum
+        werte = ([(True, 1500.0)] * 4 + [(False, 150.0)]) * 6
+        e, aus = self.lauf(werte)
+        self.assertEqual(sum(aus), 24)
+        self.assertLess(e._raum_jetzt(), 200.0)   # nach 2,4 s wieder beim Raum
+
+    def test_laute_sprache_ueberstimmt_silero_auch_nachgefuehrt(self):
+        werte = [(True, 1900.0)] * 15 + [(True, 6000.0)] * 5
+        _, aus = self.lauf(werte)
+        self.assertTrue(all(aus[15:]))
+
+
 class SileroModellTest(unittest.TestCase):
     """Das echte Modell aus models/silero_vad: läuft auf beliebigen Chunk-Größen."""
 

@@ -40,6 +40,13 @@ die zwei Lasercutter-Aufnahmen 30 s → 10,2 s und 3,8 s, verloren nur das
 Gespräch im Raum nach der Frage. Silero allein (ohne Pegel-Vorbehalt):
 daheim 58 frühere Schnitte, ein "Stopp, Stopp" und ein Befehlsende weg.
 
+Nachgeführter Raumpegel (2026-12-20, `--followups` nimmt die archivierten
+Follow-ups mit, Raumpegel aus endpoint.log; `--ohne-nachfuehren` ist die
+alte Regel, `--ausgabe` je Lauf eine JSONL zum Vergleich): daheim 149
+Aufnahmen, 0 anders; Fablab 112, genau 2 anders, die beiden Lasercutter-
+Follow-ups vom 08.12. (30 s → 8,6 s und 9,4 s). Qwen bis zum neuen Schnitt
+wortgleich mit der vollen Aufnahme, danach nur Lüfter (leer).
+
 Ein Vorbehalt aus der Praxis: die Ein-Satz-Einstufung im Log ist selbst
 fehlbar — sie entsteht 0,4 s nach dem Trigger aus dem VAD, und Störgeräusch
 kann sie auslösen (Vorfall 2026-08-01). Turns mit ein_satz=true sind also
@@ -72,6 +79,7 @@ from voice_assistant.assistant import (  # noqa: E402
 )
 from voice_assistant.config import (  # noqa: E402
     RATE_OW,
+    ENDPOINT_LOG_PATH,
     RECORDING_MAX_SEC,
     TRIGGER_AUDIO_DIR,
     WAKE_LOG_PATH,
@@ -86,7 +94,7 @@ def _lade_jsonl(pfad: str) -> list[dict]:
     if not os.path.exists(pfad):
         return []
     zeilen = []
-    with open(pfad) as f:
+    with open(pfad, errors="replace") as f:
         for zeile in f:
             zeile = zeile.strip()
             if not zeile:
@@ -119,6 +127,18 @@ def _turn_infos() -> dict[str, dict]:
             eintrag["ausgang"] = row.get("ausgang")
             if row.get("transcript"):
                 eintrag["transcript"] = row["transcript"]
+    return infos
+
+
+def _followup_infos() -> dict[str, dict]:
+    """Pro *_followup<n>.wav: Raumpegel, mit dem der Betrieb entschied, und
+    Transkript (endpoint.log, Feld audio)."""
+    infos: dict[str, dict] = {}
+    for row in _lade_jsonl(ENDPOINT_LOG_PATH):
+        if row.get("phase") == "followup" and row.get("audio"):
+            infos[row["audio"]] = {"raum": row.get("vad_raum"),
+                                   "transcript": row.get("transcript") or "",
+                                   "ausgang": row.get("ausgang")}
     return infos
 
 
@@ -277,6 +297,12 @@ def main() -> int:
                     help="Silero als Einspruch im Raumpegel (vad_silero, sprache_vad.py)")
     ap.add_argument("--silero-schwelle", type=float, default=None, dest="silero_schwelle")
     ap.add_argument("--silero-faktor", type=float, default=None, dest="silero_faktor")
+    ap.add_argument("--ohne-nachfuehren", action="store_true", dest="ohne_nachfuehren",
+                    help="Silero: Raumpegel nur von vor dem Ruf (Regel bis 2026-12-19)")
+    ap.add_argument("--followups", action="store_true",
+                    help="auch *_followup<n>.wav (ohne Pre-Roll, Raumpegel aus endpoint.log)")
+    ap.add_argument("--ausgabe", default=None,
+                    help="Ergebnis je Aufnahme als JSONL hierhin (zum Vergleich zweier Läufe)")
     ap.add_argument("--dialog", action="store_true",
                     help="alle Aufnahmen mit Dialog-Endpointing (Nachlauf/Deckel des Dialogs)")
     args = ap.parse_args()
@@ -300,7 +326,8 @@ def main() -> int:
         entscheider = SprachEntscheider(
             _chunk_speech_stats, vad, rms_min, SileroVad(),
             schwelle=args.silero_schwelle if args.silero_schwelle is not None else profil.vad_silero_schwelle,
-            faktor=args.silero_faktor if args.silero_faktor is not None else profil.vad_silero_faktor)
+            faktor=args.silero_faktor if args.silero_faktor is not None else profil.vad_silero_faktor,
+            nachfuehren=not args.ohne_nachfuehren)
         print(f"Silero-Einspruch: Schwelle {entscheider.schwelle:g}, Faktor {entscheider.faktor:g} "
               f"× Raumpegel (ohne Raumpegel: alte Regel)")
 
@@ -317,7 +344,9 @@ def main() -> int:
             profil.speaches_stt_model,
         )
 
-    dateien = sorted(n for n in os.listdir(TRIGGER_AUDIO_DIR) if n.endswith("_rec.wav"))
+    fu_infos = _followup_infos() if args.followups else {}
+    dateien = sorted(n for n in os.listdir(TRIGGER_AUDIO_DIR)
+                     if n.endswith("_rec.wav") or n in fu_infos)
     if not dateien:
         print("Keine Aufnahmen (*_rec.wav) im Archiv.")
         return 0
@@ -338,17 +367,20 @@ def main() -> int:
         pfad = os.path.join(TRIGGER_AUDIO_DIR, name)
         try:
             audio = _lies_wav(pfad)
-        except (wave.Error, OSError):
+        except (wave.Error, OSError, EOFError):
             continue
         if len(audio) < RATE_OW // 4:
             continue
+        ist_fu = name in fu_infos
         wake_name = name.replace("_rec.wav", "_wake.wav")
+        if args.bargein and ist_fu:
+            continue
         if args.bargein:
             # Nach einem Barge-in haengen Ausgang und Transkript am Abbruch-Clip.
             wake_name = name.replace("_rec.wav", "_bargein.wav")
             if not os.path.exists(os.path.join(TRIGGER_AUDIO_DIR, wake_name)):
                 continue
-        info = infos.get(wake_name, {})
+        info = fu_infos[name] if ist_fu else infos.get(wake_name, {})
         transcript = (info.get("transcript") or "").strip()
         ist_kommando = transcript in akt_tx and bool(transcript)
         if args.nur_kommandos and not ist_kommando:
@@ -370,7 +402,7 @@ def main() -> int:
             deckel_sec=deckel,
             dialog_deckel_sec=RECORDING_MAX_SEC,
             rms_min=rms_min,
-            vorlauf_sec=_PRE_ROLL_SEC,
+            vorlauf_sec=0.0 if ist_fu else _PRE_ROLL_SEC,
             still_abbruch_sec=nachlauf if args.bargein else 0.0,
             entscheider=entscheider,
             raum=info.get("raum"),
@@ -389,7 +421,15 @@ def main() -> int:
             "ausgang": info.get("ausgang"),
             "kommando": ist_kommando,
             "transcript": transcript,
+            "followup": ist_fu,
+            "raum": info.get("raum"),
+            "letzte_sprache": letzte_sprache,
         })
+
+    if args.ausgabe:
+        with open(args.ausgabe, "w") as f:
+            for e in ergebnisse:
+                f.write(json.dumps(e, ensure_ascii=False) + "\n")
 
     gespart = [e["dauer"] - e["schnitt"] for e in ergebnisse]
     lang_vorher = [e for e in ergebnisse if e["dauer"] > 8.0]

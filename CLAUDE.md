@@ -1588,7 +1588,11 @@ leiser als `vad_silero_faktor` (2) × Raumpegel vor dem Ruf ist
 Raumpegel und bei Handy-Satelliten alte Regel. Silero allein war zu streng
 (daheim 58 frühere Schnitte, ein „Stopp, Stopp“ weg). Gemessen (Dialog,
 Qwen-Wortvergleich): daheim 12/483 früher, 0 Wörter verloren; Fablab
-Lasercutter 30 s → 10,2/3,8 s. Log: `vad_raum`, `silero_ueberstimmt_s`,
+Lasercutter 30 s → 10,2/3,8 s. **Raumpegel wird nachgeführt (seit 2026-12-20):** je Chunk der höhere Wert aus
+Raum vor dem Ruf und dem unteren Zehntel der Aufnahme (ab 1 s). Anlass Fablab
+08.12.: Laser lief erst im Gespräch an, Follow-ups behielten den Raum des
+ersten Rufs (172) und liefen 30 s; Replay: nur diese 2 von 261 anders
+(8,6/9,4 s, wortgleich). Log: `vad_raum`, `vad_raum_max`, `silero_ueberstimmt_s`,
 `vad_alt_ende_s`, `dsp_sprachenergie` (XVF3800-Sensor „Sprachenergie“, nur
 Log). `followup_archivieren` legt Follow-ups als `*_followup<n>.wav` ab
 (ohne Pre-Roll, darum nicht `_rec.wav`). **Änderungen nur gegen
