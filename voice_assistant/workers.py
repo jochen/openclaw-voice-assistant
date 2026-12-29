@@ -63,6 +63,7 @@ class Workers:
         no_reply_fallback: str = "Entschuldigung, ich konnte keine Antwort erhalten.",
         brain_fehler: str = "Mein Sprachmodell hat einen Fehler gemeldet, ich kann gerade nicht antworten.",
         brain_weg: str = "Ich erreiche mein Sprachmodell gerade nicht.",
+        no_reply_vermerk: str = "🔇 keine Antwort (nicht an mich gerichtet)",
         voice_instruction: str = "",
         instructions_feld: bool = True,
         voice_erinnerung: str = "",
@@ -83,6 +84,7 @@ class Workers:
         self.no_reply_fallback = no_reply_fallback
         self.brain_fehler = brain_fehler
         self.brain_weg = brain_weg
+        self.no_reply_vermerk = no_reply_vermerk
         self.voice_instruction = voice_instruction
         self.instructions_feld = instructions_feld
         self.voice_erinnerung = voice_erinnerung
@@ -264,24 +266,35 @@ class Workers:
         verdict = speaker if isinstance(speaker, SpeakerVerdict) else verdict_from_speaker(speaker)
         speaker_label = verdict.label
 
-        # Die User-Eingabe wird erst gespiegelt, sobald eine echte (Nicht-
-        # NO_REPLY-)Antwort feststeht. So bleibt der Chat sauber, wenn OpenClaw
-        # die Aufnahme als Fernseher/Hintergrund erkennt und NO_REPLY liefert.
-        posted = [False]
-        posted_lock = threading.Lock()
+        # Die User-Eingabe geht sofort in den Chat, nicht erst mit dem ersten
+        # Antwortsatz (so seit 2026-06-10, gegen Fernseh-Turns mit NO_REPLY im
+        # Chat). Jochen 2026-12-29: der Text kam erst, als der Brain längst
+        # arbeitete — Median 15,6 s, p90 135 s nach dem Senden (88 Turns seit
+        # 02.12.), und NO_REPLY kam in der Zeit weder daheim noch im Fablab
+        # (76 Turns) ein einziges Mal vor; die Wake-Schranke fängt solche
+        # Rufe vorher ab. Gesendet wird im eigenen Faden, damit der Brain
+        # nicht auf Telegram wartet; post_user_input() wartet nur noch auf
+        # dieses Senden (höchstens 5 s), damit die Antwort im Chat nach der
+        # Frage steht.
+        gepostet = threading.Event()
 
-        def post_user_input() -> None:
-            # Auch der announce-worker ruft das (Ansage im Turn), daher der Lock.
-            with posted_lock:
-                if posted[0]:
-                    return
-                posted[0] = True
+        def _eingabe_senden() -> None:
+            try:
                 telegram.send(
                     self.telegram_bot_token,
                     self.telegram_chat_id,
                     user_text,
                     prefix=f"🎤 [{speaker_label}] ",
                 )
+            finally:
+                gepostet.set()
+
+        threading.Thread(target=_eingabe_senden, daemon=True,
+                         name="telegram-eingabe").start()
+
+        def post_user_input() -> None:
+            # Auch der announce-worker ruft das (Ansage im Turn).
+            gepostet.wait(5.0)
 
         turn_ansagen.eingabe(turn, post_user_input)
 
@@ -289,8 +302,12 @@ class Workers:
             # OpenClaw hat die Eingabe als nicht-adressiert erkannt: komplett
             # abbrechen — keine Audioausgabe, kein Telegram, kein Follow-up
             # (pending_reply_text=None ⇒ Gate in assistant.py bleibt zu).
-            print(f"🔇 NO_REPLY → abgebrochen (kein Audio/Telegram/Follow-up): '{full_reply}'")
+            print(f"🔇 NO_REPLY → abgebrochen (kein Audio/Follow-up): '{full_reply}'")
             pending_reply_text[0] = None
+            # Die Eingabe steht schon im Chat: kurz vermerken, warum nichts folgt.
+            gepostet.wait(5.0)
+            telegram.send(self.telegram_bot_token, self.telegram_chat_id,
+                          self.no_reply_vermerk, leise=True)
             reply_done_event.set()
 
         # NO_FOLLOWUP in der Antwort (openclaw.ohne_followup): Gaston lässt
@@ -321,8 +338,8 @@ class Workers:
             session = self.speaker.stream_session(restore_leds=True, turn=turn)
 
             def guarded_feed(sentence: str) -> None:
-                # NO_REPLY-Sentinel niemals sprechen; echte Sätze posten erst
-                # jetzt die User-Eingabe (vor der ersten realen Ausgabe).
+                # NO_REPLY-Sentinel niemals sprechen; vor dem ersten echten
+                # Satz steht die User-Eingabe im Chat (post_user_input wartet).
                 sentence, ohne = openclaw.ohne_followup(sentence)
                 if ohne:
                     kein_followup[0] = True

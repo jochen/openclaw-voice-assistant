@@ -1459,6 +1459,7 @@ def run() -> None:
         no_reply_fallback=profile.locale.no_reply_fallback,
         brain_fehler=profile.locale.brain_fehler,
         brain_weg=profile.locale.brain_weg,
+        no_reply_vermerk=profile.locale.no_reply_vermerk,
         voice_instruction=profile.locale.openclaw_voice_instruction
         + (" " + profile.locale.openclaw_marken_regel
            if profile.tts_marken and antwort_tts is not None else ""),

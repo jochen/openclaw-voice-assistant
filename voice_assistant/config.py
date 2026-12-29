@@ -256,6 +256,8 @@ class LocaleConfig:
     # weg) bzw. das Gateway ist nicht erreichbar. Der Grund steht im Telegram.
     brain_fehler: str = "Mein Sprachmodell hat einen Fehler gemeldet, ich kann gerade nicht antworten."
     brain_weg: str = "Ich erreiche mein Sprachmodell gerade nicht."
+    # Telegram-Vermerk nach NO_REPLY (die Eingabe steht schon im Chat)
+    no_reply_vermerk: str = "🔇 keine Antwort (nicht an mich gerichtet)"
     openclaw_voice_instruction: str = _DEFAULT_VOICE_INSTRUCTION
     openclaw_voice_erinnerung: str = _DEFAULT_VOICE_ERINNERUNG
     openclaw_marken_regel: str = _DEFAULT_MARKEN_REGEL
@@ -1396,6 +1398,7 @@ def _parse_profile(name: str, raw: dict[str, Any]) -> Profile:
         no_reply_fallback=str(locale_raw.get("no_reply_fallback", _dloc.no_reply_fallback)),
         brain_fehler=str(locale_raw.get("brain_fehler", _dloc.brain_fehler)),
         brain_weg=str(locale_raw.get("brain_weg", _dloc.brain_weg)),
+        no_reply_vermerk=str(locale_raw.get("no_reply_vermerk", _dloc.no_reply_vermerk)),
         openclaw_voice_instruction=str(locale_raw.get("openclaw_voice_instruction", _dloc.openclaw_voice_instruction)),
         openclaw_marken_regel=str(locale_raw.get("openclaw_marken_regel", _dloc.openclaw_marken_regel)),
         openclaw_voice_erinnerung=str(locale_raw.get("openclaw_voice_erinnerung", _dloc.openclaw_voice_erinnerung)),
