@@ -1610,7 +1610,13 @@ in STATE_RECORDING, höchstens `wake_pruefung.frist_s`, Default 2 s; Fablab seit
 oder Frist → durch, ein toter Dienst darf keine Rufe kosten. Verworfen →
 Near-Miss mit `failed_on: "anfang"` (Jochen: „auf jeden Fall log, mit
 Grund“), Trigger-Zeile und Wake-Clip entstehen erst nach dem Urteil. Rückweg:
-`schranke: false`. **`anfang: auto` (seit 2026-12-09)** nimmt den Anfang je
+`schranke: false`. **Fläche rettet (`flaeche_durch`, daheim 8,5 seit
+2026-12-30):** darüber verwirft das Anfangs-Maß nicht allein
+(`flaeche_rettet` im Log). Anlass: „Gaston, spiel mal …“, Score 0,99 über
+11 Frames, Qwen las „Kastor spielt.“ (−6,549). Seit 08.11. lagen 4
+verworfene über 8,5, alle echte Rufe per Ohr (leise), der höchste
+Fehlauslöser bei 8,1. Die Fläche hängt am Modell, im Fablab aus.
+**`anfang: auto` (seit 2026-12-09)** nimmt den Anfang je
 Wakewort aus dessen Manifest (`text_erkennung.anfang`, sonst 4 Buchstaben des
 längsten Worts aus `display`: Gaston → „Gast“, Mister Handy → „Mist“);
 eingebaute Modelle (`hey_jarvis`) gehen ungeprüft durch. Im Fablab ohne
