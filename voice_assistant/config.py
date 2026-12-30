@@ -637,6 +637,9 @@ class WakePruefungConfig:
     frist_s: so lange warten "Ja?" und Aufnahme-Ende höchstens auf das Urteil,
     danach durch (seit 2026-12-19 je Profil; Fablab 3 s, siehe
     wake_pruefung.SCHRANKE_FRIST_SEC).
+    flaeche_durch: ab dieser Fläche verwirft das Anfangs-Maß nicht allein
+    (seit 2026-12-30, 0 = aus). Leise echte Rufe mit klarem Score, die Qwen
+    verhört („Kastor“, „Ganz toll“); Fläche hängt am Modell, darum je Profil.
     """
     enabled: bool = False
     flaeche_grenze: float = 2.7
@@ -644,6 +647,7 @@ class WakePruefungConfig:
     anfang_grenze: float = -4.0
     schranke: bool = False
     frist_s: float = 2.0
+    flaeche_durch: float = 0.0
 
 
 @dataclass
@@ -1312,6 +1316,7 @@ def _parse_profile(name: str, raw: dict[str, Any]) -> Profile:
         anfang_grenze=float(wp_raw.get("anfang_grenze", _dwp.anfang_grenze)),
         schranke=bool(wp_raw.get("schranke", _dwp.schranke)),
         frist_s=float(wp_raw.get("frist_s", _dwp.frist_s)),
+        flaeche_durch=float(wp_raw.get("flaeche_durch", _dwp.flaeche_durch)),
     )
 
     md_raw = raw.get("musik_ducking") or {}

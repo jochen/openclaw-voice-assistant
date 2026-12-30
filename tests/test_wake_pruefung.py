@@ -37,10 +37,11 @@ class _Stt:
 
 
 def _lauf(stt, scores, grenze=2.7, anfang="", schranke=False, urteil_ablegen=None,
-          bundle="gaston"):
+          bundle="gaston", flaeche_durch=0.0):
     with tempfile.TemporaryDirectory() as d:
         log = os.path.join(d, "p.jsonl")
-        p = WakePruefung(stt, log, grenze, anfang=anfang, anfang_grenze=-4.0, schranke=schranke)
+        p = WakePruefung(stt, log, grenze, anfang=anfang, anfang_grenze=-4.0, schranke=schranke,
+                         flaeche_durch=flaeche_durch)
         u = p.start({"audio": "x_gaston_wake.wav", "bundle": bundle, "hits": 3, "peak": 0.9,
                  "threshold": 0.35, "scores": scores}, [np.zeros(1280, np.int16)])
         if urteil_ablegen is not None:
@@ -165,6 +166,32 @@ class SchrankeTest(unittest.TestCase):
     def test_schranke_ohne_anfang_ist_aus(self):
         p = WakePruefung(None, os.devnull, 2.7, anfang="", schranke=True)
         self.assertFalse(p.schranke)
+
+
+class FlaecheRettetTest(unittest.TestCase):
+    """30.12. 14:49: „Kastor spielt.“, Fläche 8,9 — echter Ruf, knapp verworfen."""
+
+    def _urteil(self, scores, flaeche_durch=8.5):
+        ab = []
+        z = _lauf(_Stt("Kastor spielt.", sprache="German"), list(scores), anfang="Gast",
+                  schranke=True, urteil_ablegen=ab, flaeche_durch=flaeche_durch)
+        self.assertTrue(ab[0].fertig.wait(2))
+        return z, ab[0]
+
+    def test_hohe_flaeche_rettet(self):
+        z, u = self._urteil((0.99,) * 9)         # Fläche 8,91
+        self.assertTrue(z["haette_verworfen_anfang"])    # das Maß bleibt im Log
+        self.assertTrue(z["flaeche_rettet"])
+        self.assertEqual(entscheid(u, False), DURCH)
+
+    def test_mittlere_flaeche_bleibt_verworfen(self):
+        z, u = self._urteil((0.98,) * 8)         # Fläche 7,84
+        self.assertNotIn("flaeche_rettet", z)
+        self.assertEqual(entscheid(u, False), VERWORFEN)
+
+    def test_aus_ist_default(self):
+        _, u = self._urteil((0.99,) * 9, flaeche_durch=0.0)
+        self.assertEqual(entscheid(u, False), VERWORFEN)
 
 
 class AnfangAutoTest(unittest.TestCase):

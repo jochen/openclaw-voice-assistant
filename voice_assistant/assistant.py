@@ -1744,6 +1744,7 @@ def run() -> None:
             anfang=profile.wake_pruefung.anfang,
             anfang_grenze=profile.wake_pruefung.anfang_grenze,
             schranke=profile.wake_pruefung.schranke,
+            flaeche_durch=profile.wake_pruefung.flaeche_durch,
         )
         _anfaenge = ", ".join(
             f"{w.bundle} „{wake_pruefung.anfang_fuer(w.bundle) or '–'}“"

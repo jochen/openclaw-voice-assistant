@@ -63,6 +63,17 @@ eine überschrittene Frist lässt durch, die Schranke darf keine Rufe kosten,
 nur weil ein Dienst fehlt. Verworfene Trigger stehen in wake_events.log als
 Near-Miss mit ``failed_on: "anfang"``.
 
+Fläche rettet (``flaeche_durch``, seit 2026-12-30)
+--------------------------------------------------
+Anlass 30.12. 14:49: „Gaston, spiel mal bitte die Lieder …“, Score 0,99 über
+11 Frames (Fläche 8,9), Qwen las „Kastor spielt.“, Anfang −6,549 — verworfen
+um 0,05, still. Daheim seit 08.11. 204 verworfen, fast alle flach (Fläche
+2–5, Gerede). Ab Fläche 8: 12,6 / 10,8 / 9,7 / 8,9 / 8,2 echte Rufe (Ohr,
+die zwei ohne Label am 30.12. gehört: beide „sehr leise“), 8,1 Rauschen.
+Daher 8,5 daheim: das Anfangs-Maß verwirft darüber nicht allein
+(``flaeche_rettet`` im Log, ``haette_verworfen_anfang`` bleibt das Maß).
+Die Fläche hängt am Modell (seit 07.12. Ensemble), also je Profil.
+
 Anfang je Wakewort (``anfang: auto``, seit 2026-12-09)
 ------------------------------------------------------
 Jochen: nicht auf "Gast" zugeschnitten, das Projekt ist eine Vorlage. Mit
@@ -187,6 +198,8 @@ def entscheid(urteil: Urteil, frist_um: bool) -> str:
     v = urteil.job.get("haette_verworfen_anfang")
     if v is None:
         return AUSFALL
+    if v and urteil.job.get("flaeche_rettet"):
+        return DURCH
     return VERWORFEN if v else DURCH
 
 
@@ -207,8 +220,9 @@ class WakePruefung:
 
     def __init__(self, stt, log_path: str, flaeche_grenze: float,
                  anfang: str = "", anfang_grenze: float = -4.0,
-                 schranke: bool = False) -> None:
-        self._stt = stt               # LlamaCppAsrStt oder None (dann nur Fläche)
+                 schranke: bool = False, flaeche_durch: float = 0.0) -> None:
+        self._stt = stt
+        self._flaeche_durch = flaeche_durch               # LlamaCppAsrStt oder None (dann nur Fläche)
         self._log_path = log_path
         self._grenze = flaeche_grenze
         self._anfang = anfang         # leer: aus; "auto": je Bundle aus dem Manifest
@@ -286,6 +300,10 @@ class WakePruefung:
                            anfang_ms=round((time.time() - t0) * 1000),
                            anfang_grenze=self._anfang_grenze,
                            haette_verworfen_anfang=lp < self._anfang_grenze)
+                # Das Maß bleibt im Log, wie es war; nur die Schranke lässt durch.
+                if (job["haette_verworfen_anfang"] and self._flaeche_durch > 0
+                        and job["flaeche"] >= self._flaeche_durch):
+                    job["flaeche_rettet"] = True
             except Exception as e:  # das alte Urteil bleibt stehen
                 job["anfang_fehler"] = f"{type(e).__name__}: {e}"
 
