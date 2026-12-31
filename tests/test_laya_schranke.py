@@ -35,6 +35,12 @@ class SchrankeTest(unittest.TestCase):
         neu = self._m(2, 301, {"fernsehelektronik": 2})
         self.assertEqual(ziele_schlechter(alt, neu), [("fernsehelektronik", 0, 2)])
 
+    def test_eins_mehr_ist_streuung(self):
+        # v10a gegen v13b am 2026-12-31: 8 Ziele mit je 1 Unterschied.
+        alt = self._m(18, 412, {"fernsehelektronik": 7, "alle_rollos": 1})
+        neu = self._m(18, 408, {"fernsehelektronik": 8, "christbaum": 1})
+        self.assertEqual(ziele_schlechter(alt, neu), [])
+
     def test_besser_oder_gleich_ist_kein_rueckschritt(self):
         alt = self._m(3, 300, {"tuerrollo": 2, "abendlicht": 1})
         neu = self._m(1, 300, {"tuerrollo": 1})
@@ -43,12 +49,12 @@ class SchrankeTest(unittest.TestCase):
     def test_alte_messung_ohne_je_ziel(self):
         # Messungen von vor 2026-12-31 tragen das Feld nicht: dann zaehlt jedes FALSCH.
         alt = {"richtig": 300, "verpasst": 0, "FALSCH": 1, "Ausfall": 0}
-        neu = self._m(1, 300, {"x": 1})
-        self.assertEqual(ziele_schlechter(alt, neu), [("x", 0, 1)])
+        neu = self._m(2, 300, {"x": 2})
+        self.assertEqual(ziele_schlechter(alt, neu), [("x", 0, 2)])
 
     def test_bester_zieht_kandidat_ohne_rueckschritt_vor(self):
         alt = self._m(2, 300, {"tuerrollo": 2})
-        gueltig = {"v14a": self._m(1, 310, {"fernsehelektronik": 1}),
+        gueltig = {"v14a": self._m(2, 310, {"fernsehelektronik": 2}),
                    "v14b": self._m(2, 305, {"tuerrollo": 2})}
         self.assertEqual(bester(gueltig, alt), "v14b")
 

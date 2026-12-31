@@ -46,7 +46,8 @@ Ablauf — jede Stufe eine Falle aus LAYA_TRAINING.md:
  6. Schranke: bester Kandidat = kein Rueckschritt je Ziel, dann wenigste
     FALSCH, dann meiste richtig. Umgeschaltet wird nur, wenn er keine
     Ausfaelle hat, nicht mehr FALSCH als der laufende — insgesamt UND bei
-    keinem einzelnen Ziel (seit 2026-12-31, `ziele_schlechter`) — und seine
+    keinem einzelnen Ziel um 2 oder mehr (seit 2026-12-31, `ziele_schlechter`,
+    1 ist Streuung) — und seine
     capabilities noch die Live-Version sind (Entscheidung Jochen 2026-10-06:
     automatisch, mit Schranken).
  7. Umschalten: LAYA_CKPT in der compose-Datei, --force-recreate (Falle 5),
@@ -155,16 +156,23 @@ def falsch_je_ziel(zeilen: list[dict]) -> dict[str, int]:
     return out
 
 
-def ziele_schlechter(alt: dict | None, neu: dict) -> list[tuple[str, int, int]]:
-    """Ziele, bei denen der Kandidat mehr FALSCH hat als der laufende
-    Checkpoint: [(ziel, alt, neu)]. Anlass 2026-12-31: v13b waehlte fuer
+# Ab so vielen FALSCH mehr bei EINEM Ziel sperrt die Schranke. 1 ist die
+# Streuung zwischen zwei Laeufen: v10a gegen v13b (2026-12-31, 472 Saetze)
+# wichen bei 8 Zielen um je 1 ab, in beide Richtungen.
+ZIEL_SPIELRAUM = 2
+
+
+def ziele_schlechter(alt: dict | None, neu: dict,
+                     spielraum: int = ZIEL_SPIELRAUM) -> list[tuple[str, int, int]]:
+    """Ziele, bei denen der Kandidat mindestens `spielraum` FALSCH mehr hat
+    als der laufende Checkpoint: [(ziel, alt, neu)]. Anlass 2026-12-31: v13b waehlte fuer
     getrennt geschriebene „Fernseh Elektronik“ den Fernseher (7 Fehlschaltungen
     seit 19.12.), und keine Zahl am Umschalten konnte es zeigen — im Test-Set
     stand kein Satz zu diesem Ziel, und ein Rueckschritt bei einem Ziel geht in
     der Gesamtzahl unter, wenn ein anderes zufaellig besser wird."""
     a = (alt or {}).get("falsch_je_ziel") or {}
     n = neu.get("falsch_je_ziel") or {}
-    return sorted((z, a.get(z, 0), k) for z, k in n.items() if k > a.get(z, 0))
+    return sorted((z, a.get(z, 0), k) for z, k in n.items() if k - a.get(z, 0) >= spielraum)
 
 
 def bester(gueltig: dict[str, dict], alt: dict | None) -> str:

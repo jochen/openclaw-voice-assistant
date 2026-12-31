@@ -297,11 +297,20 @@ Dienst-Wächter (`dienstwaechter:`) meldet und heilt einen solchen Ausfall.
 4. **Schranken vor dem Umschalten:**
    - Rauchtest grün.
    - Test-Set: nicht mehr FALSCH als der laufende Checkpoint — insgesamt
-     **und bei keinem einzelnen Ziel** (seit 2026-12-31,
+     **und bei keinem einzelnen Ziel um 2 oder mehr** (seit 2026-12-31,
      `laya_nachtraining.ziele_schlechter`). Anlass: v13b wählte für
      getrennt geschriebene „Fernseh Elektronik“ / „FernsehElektronik“ den
-     Fernseher, 7 Fehlschaltungen seit 19.12.; frühere Checkpoints trafen 4
-     davon. Das Test-Set hatte keinen Satz zu diesem Ziel, und die Kontrolle
+     Fernseher, 7 Fehlschaltungen seit 19.12. Live trafen frühere
+     Checkpoints 4 davon, aber unter älteren capabilities: gegen die
+     heutigen (b30157fc) gemessen verfehlt v10a sie ebenso (7 von 8, v13b
+     8 von 8) — kein Rückschritt von v13b, sondern eine Datenlücke, die bei
+     jeder Änderung der Zielliste anders durchschlägt. Gesamt auf dem
+     erweiterten Set (472 gezählt): v10a 412/42/18, v13b 408/46/18 (davon je
+     5 veraltete Badewasser-Labels, danach korrigiert). Je Ziel wichen die
+     beiden bei 8 Zielen um je 1 FALSCH ab — das ist die Streuung zwischen
+     Läufen; eine Schranke „kein Ziel schlechter“ ohne Spielraum sperrt
+     damit fast jeden Kandidaten, deshalb Spielraum 2 (`ZIEL_SPIELRAUM`,
+     Jochen). Das Test-Set hatte keinen Satz zu diesem Ziel, und die Kontrolle
      am Trainingsende („ziel 100 %“) besteht aus Kunstsätzen desselben
      Generators — dort fehlte die Form, weil `_schreibvarianten` nur an einer
      festen Endungsliste zerlegt („Elektronik“ fehlt). Deshalb kommen
