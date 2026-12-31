@@ -192,6 +192,19 @@ Betrieb importieren dieselbe Datei, damit beide garantiert dasselbe fragen.
     Hand) **gehen als Trainingsdaten ein.** Dann muss die Trennung von
     Training und Test über die Zeit laufen (Punkt 9), nicht über die
     Herkunft.
+  - **Dritter Hebel, seit 2026-12-31 gebaut, aber aus:** die Sätze mit
+    Hausnamen per Piper sprechen und von Qwen erkennen lassen
+    (`tools/tor_stt_varianten.py`, `tor_trainset --stt`, im Nachtraining
+    `LAYA_STT=1`). Anlass: „Fernseh Elektronik“ fehlte auf der Endungsliste.
+    Qwen schreibt auf Piper wie am Mikrofon (getrennt, „schaltet“, Zahlen
+    als Wörter) und repariert die erfundenen Verhörer der Liste meist
+    zurück. Gemessen über je zwei Seeds (Docstring): weniger verpasst,
+    FALSCH je nach Seed besser oder schlechter. **Die Streuung zwischen zwei
+    Seeds mit denselben Daten (bis 7 FALSCH) ist größer als die Wirkung**,
+    und die getrennte Fernsehelektronik traf v14b ohne jede Datenänderung,
+    nur weil ein neues Ziel die Zufallsfolge verschob. Vor dem Einschalten
+    muss die Streuung kleiner werden (mehr Seeds, Mittel über Checkpoints)
+    oder das Test-Set größer.
 
 ### 11. Der Checkpoint hängt an einer Zielliste — und niemand prüft das
 
