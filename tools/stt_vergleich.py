@@ -33,11 +33,13 @@ Kanal-Vergleich (--kanaele)
     ow-venv/bin/python -m tools.stt_vergleich --kanaele --seit 20261003_1200
 
 Dasselbe Modell (A) auf beiden Kanaelen DERSELBEN Aufnahme: *_rec.wav ist
-Kanal 1 (rechts, XVF (7,3): AEC-Residual eines Mikrofons — darauf laufen
+Kanal 1 (rechts, XVF (7,3): ASR-Ausgang des Auto-Select-Strahls, weil das
+Image 1.0.7 AEC_ASROUTONOFF auf 1 setzt — 2026-12-31 gelesen; vorher stand
+hier "AEC-Residual eines Mikrofons", das war falsch — darauf laufen
 Wakeword und STT seit April), *_rec_kanal2.wav ist der zweite Kanal, den
 die Firmware seit 2026-10-03 mitschickt. Was darin liegt, bestimmt
 respeaker.kanal2_quelle zur Aufnahmezeit — fuer diese Frage "asr" (XVF (8,0),
-ASR-Strahl mit Beam, Rauschunterdrueckung und AGC; formatBCE nimmt ihn fuer
+Kommunikations-Strahl mit Beam, Rauschunterdrueckung und AGC, trotz des Namens; formatBCE nimmt ihn fuer
 die STT). Deshalb --seit: nur Aufnahmen ab der Umstellung auf "asr" zaehlen.
 
 Was gespielt wird

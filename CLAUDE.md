@@ -1304,6 +1304,17 @@ und Zielpegel 0,0045, `PP_MIN_NS`/`PP_MIN_NN` 0,15/0,51, `AUDIO_MGR_OP_L`
 die Doku-Defaults gelten nicht. Mai-Firmware samt Build-Verzeichnis liegt in
 `~/esphome-firmware/respeaker-fablab/` (Assistenz- und Fablab-Rechner).
 
+**Kanal 1 ist schon der ASR-Strahl (gelesen 2026-12-31, Heim-Gerät).**
+`AEC_ASROUTONOFF` 1, `AEC_ASROUTGAIN` 1,0: Kategorie 7 trägt damit die
+ASR-Ausgänge je Strahl, `(7,3)` ist der Auto-Select-Strahl aus allen vier
+Mikrofonen, feste Verstärkung, ohne AGC. Bis dahin stand in Firmware und
+Werkzeugen „AEC-Residual von Mikrofon 3, ohne Beam“ — falsch. Kanal 0 `(8,0)`
+ist der Kommunikations-Strahl mit Rauschunterdrückung und AGC (die Option
+heißt historisch „ASR-Strahl“). Der Oktober-Vergleich lief also Strahl gegen
+Strahl, nicht Einzelmikrofon gegen Strahl. Dazu gelesen: `AEC_HPFONOFF` 2
+(Hochpass 125 Hz), `PP_DTSENSITIVE` 0, `PP_AGCGAIN` 32 (am Maximum),
+`AUDIO_MGR_MIC_GAIN` 90, `AUDIO_MGR_REF_GAIN` 8 — wie im Fablab.
+
 ## Profile System
 
 „Assistenz-Rechner" heißt hier der Rechner, auf dem `voice_assistant` läuft
