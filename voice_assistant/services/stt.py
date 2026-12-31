@@ -185,6 +185,21 @@ class OnnxAsrStt:
             return None
 
 
+def stt_kontext(ziele, wakewort: str) -> str | None:
+    """Kontext fuer Qwen: Wakewort + je Ziel der erste Name, in Digest-
+    Reihenfolge — genau die Form, mit der gemessen wurde (tools/stt_vergleich.py).
+    Eine Stelle fuer Betrieb (assistant.py) und Trainingssaetze
+    (tools/tor_stt_varianten.py), damit beide dasselbe fragen."""
+    namen: list[str] = []
+    for z in ziele or []:
+        n = (z.get("namen") or [None])[0]
+        if n and n not in namen:
+            namen.append(n)
+    if not namen:
+        return None
+    return f"{wakewort.replace('_', ' ').title()}, " + ", ".join(namen) + "."
+
+
 def _norm_leck(s: str) -> str:
     return re.sub(r"[^\wäöüß]+", " ", (s or "").lower()).strip()
 

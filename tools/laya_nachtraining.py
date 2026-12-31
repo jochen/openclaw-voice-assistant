@@ -334,7 +334,8 @@ class Lauf:
             self.versucht(live)              # eine Version tagsueber nur einmal
 
         # 1. Daten
-        r = sh(sys.executable, "-m", "tools.tor_trainset", "--massive", self.a.massive, cwd=_REPO)
+        r = sh(sys.executable, "-m", "tools.tor_trainset", "--massive", self.a.massive,
+               *(["--stt"] if self.a.stt else []), cwd=_REPO)
         log(r.stdout.strip().splitlines()[0])
         snap = json.load(open(os.path.join(_TESTSETS, "tor_train.capabilities.json")))
         if snap.get("version") != live:
@@ -594,6 +595,9 @@ def main() -> int:
                     help="nur auf dem Fern-Rechner, entprellt (laya-nachtraining-fern.timer)")
     ap.add_argument("--ruhe-min", type=int, default=int(env("LAYA_RUHE_MIN", "10")),
                     help="--nur-fern: so lange keine neue capabilities-Version")
+    ap.add_argument("--stt", action=argparse.BooleanOptionalAction,
+                    default=env("LAYA_STT", "0") not in ("0", "nein", "false", ""),
+                    help="Trainingssaetze zusaetzlich per TTS -> Qwen (tools/tor_stt_varianten.py)")
     ap.add_argument("--erzwingen", action="store_true")
     ap.add_argument("--ohne-umschalten", action="store_true")
     ap.add_argument("--trocken", action="store_true")

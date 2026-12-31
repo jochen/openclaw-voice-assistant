@@ -90,6 +90,7 @@ from voice_assistant.services.leds import (
 from voice_assistant.services.speaches import SpeachesState
 from voice_assistant.services.stt import (
     LlamaCppAsrStt, LocalWhisperStt, OnnxAsrStt, SpeachesStt, SttPipeline, chunks_to_wav_bytes,
+    stt_kontext,
 )
 from voice_assistant.services.stimmen import (
     AntwortTts, StimmenLager, feste_saetze, stt_pruefer, wav_dauer,
@@ -1354,13 +1355,7 @@ def run() -> None:
                     return None
             except NameError:               # vor dem Anlegen des Aktuators
                 return None
-            namen: list[str] = []
-            for z in actuator.ziele:
-                n = (z.get("namen") or [None])[0]
-                if n and n not in namen:
-                    namen.append(n)
-            wort = profile.wakewords[0].bundle.replace("_", " ").title()
-            return f"{wort}, " + ", ".join(namen) + "."
+            return stt_kontext(actuator.ziele, profile.wakewords[0].bundle)
         llamacpp_stt = LlamaCppAsrStt(
             profile.stt_llamacpp_url,
             kontext=_stt_kontext if profile.stt_llamacpp_kontext else None,

@@ -411,19 +411,31 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=20260928)
     ap.add_argument("--verhoert", type=float, default=0.2,
                     help="Anteil der Saetze mit verhoertem Geraetewort (0 = aus)")
+    ap.add_argument("--stt", action="store_true",
+                    help="Saetze mit Hausnamen zusaetzlich gesprochen und von Qwen "
+                         "erkannt aufnehmen (tools/tor_stt_varianten.py)")
     ap.add_argument("--aus", default=_AUS)
     ap.add_argument("--probe", type=int, default=0, help="n zufaellige Zeilen je Herkunft zeigen")
     args = ap.parse_args()
     if not args.massive and not args.ohne_massive:
         ap.error("--massive PFAD oder --ohne-massive")
 
-    akt = Actuator(load_profile().actuator)
+    profil = load_profile()
+    akt = Actuator(profil.actuator)
     if not akt.refresh():
         print("capabilities-refresh fehlgeschlagen — laeuft die Gegenstelle?")
         return 2
     rng = random.Random(args.seed)
     zeilen = synthetisch(akt.digest or {}, rng, _ANREDE, args.je_ziel,
                          args.verhoert, random.Random(args.seed + 1))
+    stt_zaehl = None
+    if args.stt:
+        # Vor Dubletten- und Test-Set-Filter: eine STT-Fassung kann wortgleich
+        # mit einem echten Test-Satz sein (die sind ja auch von Qwen).
+        from tools import tor_stt_varianten as tsv
+        neu, stt_zaehl = tsv.varianten(zeilen, akt.digest or {}, tsv.qwen_erkenner(profil, akt),
+                                       tsv.Cache(), akt.version)
+        zeilen += neu
     if args.massive:
         zeilen += massive(os.path.expanduser(args.massive), rng, _ANREDE, args.massive_nein)
 
@@ -458,10 +470,13 @@ def main() -> int:
 
     zaehl = collections.Counter((z["herkunft"].split(":")[0] + ":" +
                                  (z["herkunft"].split(":")[1] if z["herkunft"].startswith("synth") else
+                                  z["herkunft"].split(":")[2] if z["herkunft"].startswith("stt") else
                                   ("ja" if z["schalten"] else "nein"))) for z in rein)
     print(f"{len(rein)} Saetze nach {args.aus} (capabilities {akt.version}); "
           f"{im_test} entfernt, weil sie im Test-Set stehen")
     print(f"  ja {sum(z['schalten'] for z in rein)}, nein {sum(not z['schalten'] for z in rein)}")
+    if stt_zaehl is not None:
+        print("  STT-Varianten: " + ", ".join(f"{k} {v}" for k, v in stt_zaehl.items()))
     for k, n in sorted(zaehl.items()):
         print(f"  {k:32s} {n}")
     if args.probe:
