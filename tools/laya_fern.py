@@ -68,7 +68,7 @@ import time
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Was das Training dort braucht, relativ zum Repo (laya_aktuator_train.py
 # importiert laya_intent, nur stdlib).
-_CODE = ("tools/laya_aktuator_train.py", "voice_assistant/__init__.py",
+_CODE = ("tools/laya_aktuator_train.py", "tools/laya_suppe.py", "voice_assistant/__init__.py",
          "voice_assistant/services/__init__.py", "voice_assistant/services/laya_intent.py")
 _DATEN = ("tor_train.jsonl", "tor_train.capabilities.json")
 _BASIS_REPO = "convaiinnovations/laya"
@@ -94,6 +94,7 @@ class Fern:
         self.leases: dict[int, str] = {}     # Karte -> Reservierung beim Torwart
         self._halten = threading.Event()
         self.revision: str | None = None
+        self.train_extra: list[str] = []   # weitere Argumente für laya_aktuator_train.py
 
     # --- ssh ------------------------------------------------------------
     def _ssh_argv(self, *extra: str) -> list[str]:
@@ -219,6 +220,7 @@ class Fern:
                       f"HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1 {shlex.quote(self.py)} "
                       f"tools/laya_aktuator_train.py train --aus ckpt/{name} --seed {seed} "
                       f"--max-token {budget} --revision {self.revision} "
+                      f"{' '.join(shlex.quote(x) for x in self.train_extra)} "
                       f"> ckpt/{name}.log 2>&1; echo rc=$?; tail -c 600 ckpt/{name}.log; "
                       f"test -f ckpt/{name}/rl_agent_config.json && echo CKPT_OK; "
                       # im ganzen Log suchen: die letzten 600 Zeichen schnitten

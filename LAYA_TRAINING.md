@@ -205,6 +205,21 @@ Betrieb importieren dieselbe Datei, damit beide garantiert dasselbe fragen.
     nur weil ein neues Ziel die Zufallsfolge verschob. Vor dem Einschalten
     muss die Streuung kleiner werden (mehr Seeds, Mittel über Checkpoints)
     oder das Test-Set größer.
+  - **Die Streuung ist eine Wackelzone, und eine Suppe dämpft sie
+    (2026-12-31).** Über vier Fassungen schalteten 33 Sätze mindestens einmal
+    falsch, nur 3 fast immer; die Fehlschaltungen wandern, und Laya ist
+    dabei fast immer sicher (P 1,0), eine Schwelle fängt sie nicht.
+    Gemessen mit den v14-Daten, drei Seeds (richtig/verpasst/FALSCH):
+    roh 402/54/16, 417/47/8, 419/47/6; die drei zu einem Modell gemittelt
+    (`tools/laya_suppe.py`, „Model Soup“) 422/45/5, besser als jeder
+    einzelne, und keine Fehlschaltung außerhalb der Sätze, an denen schon ein
+    Seed scheiterte. Die Suppe weicht von jedem Seed in 18–24 Sätzen ab, die
+    Seeds untereinander in 31–39. Das Mittel über das Ende eines Laufs
+    (`--mittel-ab 0.5`, SWA-artig) brachte dagegen nichts (400/55/17 gegen
+    roh 402/54/16 beim selben Seed). Es geht nur, weil alle Läufe vom selben
+    Startpunkt kommen (Encoder und Kopf aus der Basis). Kostet je weiteren
+    Seed einen Trainingslauf, im Betrieb nichts. Noch nicht geprüft: ob eine
+    zweite Suppe aus anderen Seeds gleich ausfällt.
 
 ### 11. Der Checkpoint hängt an einer Zielliste — und niemand prüft das
 

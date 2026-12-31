@@ -281,6 +281,7 @@ def train(args) -> int:
 
     device = torch.device(args.device)
     basis = _basis_dir(args.revision)
+    args.basis_revision = os.path.basename(os.path.dirname(basis))
     _fix_tokenizer_config(basis)
     tok = AutoTokenizer.from_pretrained(os.path.join(basis, "tokenizer"))
     cfg = json.load(open(os.path.join(basis, "rl_agent_config.json")))
@@ -312,7 +313,8 @@ def train(args) -> int:
     # Eingefroren reicht bf16: spart ~400 MB (256k x 768 x 2 Byte). Ohne das
     # lief der erste Lauf mit ziel-Frage bei 3,4 GB in den Speicher-Deckel.
     # Gespeichert wird ohnehin in fp16.
-    emb.to(torch.bfloat16)
+    if device.type == "cuda":      # auf der CPU rechnet nichts in bf16 (kein autocast)
+        emb.to(torch.bfloat16)
     model.encoder.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.head_checkpointing = True
     model.to(device)
@@ -326,6 +328,25 @@ def train(args) -> int:
     schritte = len(_gruppen(trn, args.max_token)) * args.epochen
     sched = torch.optim.lr_scheduler.OneCycleLR(
         opt, max_lr=[args.lr_encoder, args.lr_kopf], total_steps=schritte, pct_start=0.1)
+
+    # Gewichtsmittel über das Ende des Laufs (SWA-artig, gegen die Seed-
+    # Streuung, LAYA_TRAINING.md Abschnitt 10). Auf der CPU in fp32: kostet
+    # keinen Grafikspeicher, die Karte im Fablab hat neben dem LLM ~3,4 GB.
+    mittel_ab = int(schritte * args.mittel_ab) if args.mittel_ab > 0 else None
+    mittel: dict | None = None
+    n_mittel = 0
+
+    def _mitteln() -> None:
+        nonlocal mittel, n_mittel
+        n_mittel += 1
+        with torch.no_grad():
+            if mittel is None:
+                mittel = {n: p.detach().float().cpu().clone()
+                          for n, p in model.named_parameters() if p.requires_grad}
+                return
+            for n, p in model.named_parameters():
+                if p.requires_grad:
+                    mittel[n].add_(p.detach().float().cpu() - mittel[n], alpha=1.0 / n_mittel)
 
     t0, schritt = time.time(), 0
     for ep in range(args.epochen):
@@ -345,26 +366,54 @@ def train(args) -> int:
             opt.step()
             sched.step()
             summe, n, schritt = summe + loss.item(), n + 1, schritt + 1
+            if mittel_ab is not None and schritt >= mittel_ab and (
+                    (schritt - mittel_ab) % args.mittel_alle == 0 or schritt == schritte):
+                _mitteln()
             if schritt % 100 == 0:
                 print(f"  Epoche {ep + 1} Schritt {schritt}/{schritte} Loss {summe / n:.4f} "
                       f"({time.time() - t0:.0f} s)", flush=True)
         print(f"Epoche {ep + 1}: Loss {summe / max(1, n):.4f}; zurueckgehalten: "
               f"{_auswertung(_logits(model, kal, tok.pad_token_id, device))}", flush=True)
 
+    if device.type == "cuda":
+        print(f"GPU-Spitze {torch.cuda.max_memory_allocated() / 2**30:.2f} GB")
+    model.encoder.gradient_checkpointing_disable()
+    if mittel is not None:
+        if args.roh_auch:
+            _speichern(args, model, kal, tok, cfg, caps, zeilen, n_kal, zaehl, t0,
+                       args.aus + "-roh", None)
+        with torch.no_grad():
+            for n, p in model.named_parameters():
+                if n in mittel:
+                    p.copy_(mittel[n].to(p.device, p.dtype))
+        print(f"Gewichtsmittel aus {n_mittel} Ständen ab Schritt {mittel_ab}/{schritte}: "
+              f"{_auswertung(_logits(model, kal, tok.pad_token_id, device))}")
+    _speichern(args, model, kal, tok, cfg, caps, zeilen, n_kal, zaehl, t0, args.aus,
+               {"ab_anteil": args.mittel_ab, "alle": args.mittel_alle, "staende": n_mittel}
+               if mittel is not None else None)
+    return 0
+
+
+def _speichern(args, model, kal, tok, cfg, caps, zeilen, n_kal, zaehl, t0, aus, mittel) -> None:
+    """Temperaturen fitten und den Checkpoint schreiben."""
+    import copy
+
+    import torch
+    from safetensors.torch import save_file
+    from laya.common import QTYPES
+    device = next(model.parameters()).device
+    cfg = copy.deepcopy(cfg)
     erg = _logits(model, kal, tok.pad_token_id, device)
     temps = list(cfg.get("temperature", [1.0, 1.0, 1.0]))
     for typ, idx in (("noul", QTYPES["noul"]), ("choice", QTYPES["choice"])):
         temps[idx] = _fit_temp([(lg, it["target"]) for it, lg in erg if it["qtype"] == idx])
-        print(f"Temperatur {typ} {temps[idx]:.3f}")
-    if device.type == "cuda":
-        print(f"GPU-Spitze {torch.cuda.max_memory_allocated() / 2**30:.2f} GB")
+        print(f"{os.path.basename(aus)}: Temperatur {typ} {temps[idx]:.3f}")
 
-    os.makedirs(args.aus, exist_ok=True)
-    model.encoder.gradient_checkpointing_disable()
+    os.makedirs(aus, exist_ok=True)
     save_file({k: v.half().contiguous().cpu() for k, v in model.state_dict().items()},
-              os.path.join(args.aus, "model.safetensors"))
-    model.encoder.config.save_pretrained(os.path.join(args.aus, "encoder"))
-    tok.save_pretrained(os.path.join(args.aus, "tokenizer"))
+              os.path.join(aus, "model.safetensors"))
+    model.encoder.config.save_pretrained(os.path.join(aus, "encoder"))
+    tok.save_pretrained(os.path.join(aus, "tokenizer"))
     cfg.update({"fine_tuned": True, "model_name": "laya-multilingual-aktuator", "temperature": temps,
                 "capabilities": caps["version"],
                 "fragen_variante": args.variante,
@@ -377,11 +426,11 @@ def train(args) -> int:
                              "dauer_s": round(time.time() - t0),
                              # Hub-Revision der Basis (Snapshot-Verzeichnis): ein
                              # Lauf auf einem anderen Rechner muss dieselbe nehmen.
-                             "basis_revision": os.path.basename(os.path.dirname(basis))}})
+                             "basis_revision": args.basis_revision,
+                             "gewichtsmittel": mittel}})
     cfg.pop("temperature_by_options", None)
-    json.dump(cfg, open(os.path.join(args.aus, "rl_agent_config.json"), "w"), indent=2, ensure_ascii=False)
-    print(f"gespeichert: {args.aus}")
-    return 0
+    json.dump(cfg, open(os.path.join(aus, "rl_agent_config.json"), "w"), indent=2, ensure_ascii=False)
+    print(f"gespeichert: {aus}")
 
 
 def serve(args) -> int:
@@ -413,6 +462,11 @@ def main() -> int:
     t.add_argument("--seed", type=int, default=20260928)
     t.add_argument("--variante", choices=VARIANTEN, default="getrennt",
                    help="Fragesatz, siehe laya_intent.VARIANTEN")
+    t.add_argument("--mittel-ab", type=float, default=0.0,
+                   help="Gewichte ab diesem Anteil der Schritte mitteln (0 = aus, z. B. 0.5)")
+    t.add_argument("--mittel-alle", type=int, default=50, help="Abstand der gemittelten Stände")
+    t.add_argument("--roh-auch", action="store_true",
+                   help="mit --mittel-ab den rohen Endstand zusätzlich als <aus>-roh speichern")
     t.add_argument("--device", default="cuda")
     t.add_argument("--revision", help="Hub-Revision der Basis (Default: aktuell)")
     s = sub.add_parser("serve")
