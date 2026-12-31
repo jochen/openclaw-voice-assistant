@@ -205,7 +205,7 @@ Betrieb importieren dieselbe Datei, damit beide garantiert dasselbe fragen.
     nur weil ein neues Ziel die Zufallsfolge verschob. Vor dem Einschalten
     muss die Streuung kleiner werden (mehr Seeds, Mittel über Checkpoints)
     oder das Test-Set größer.
-  - **Die Streuung ist eine Wackelzone, und eine Suppe dämpft sie
+  - **Die Streuung ist eine Wackelzone, und eine Suppe löst sie nicht
     (2026-12-31).** Über vier Fassungen schalteten 33 Sätze mindestens einmal
     falsch, nur 3 fast immer; die Fehlschaltungen wandern, und Laya ist
     dabei fast immer sicher (P 1,0), eine Schwelle fängt sie nicht.
@@ -218,8 +218,16 @@ Betrieb importieren dieselbe Datei, damit beide garantiert dasselbe fragen.
     (`--mittel-ab 0.5`, SWA-artig) brachte dagegen nichts (400/55/17 gegen
     roh 402/54/16 beim selben Seed). Es geht nur, weil alle Läufe vom selben
     Startpunkt kommen (Encoder und Kopf aus der Basis). Kostet je weiteren
-    Seed einen Trainingslauf, im Betrieb nichts. Noch nicht geprüft: ob eine
-    zweite Suppe aus anderen Seeds gleich ausfällt.
+    Seed einen Trainingslauf, im Betrieb nichts.
+    **Die Bestätigung scheiterte am selben Tag:** drei neue Seeds (11, 12,
+    13) 410/47/15, 408/54/10, 412/47/13, ihre Suppe 418/42/12. Sie ist bei
+    „richtig“ wieder besser als jede Zutat, bei FALSCH aber nicht, und
+    eine Fehlschaltung hatte keine der Zutaten. Die beiden Suppen
+    unterscheiden sich in 29 Sätzen, kaum weniger als einzelne Seeds. Die 5
+    FALSCH der ersten waren also zum guten Teil Glück; nicht umgestellt.
+    Vier der 12 sind „Fernseh Elektronik“ → Fernseher: eine Lücke in den
+    Daten, die Mitteln nicht schließt. **Lehre: ein Trainingsverfahren nie
+    nach einem einzigen Satz Seeds beurteilen.**
 
 ### 11. Der Checkpoint hängt an einer Zielliste — und niemand prüft das
 
