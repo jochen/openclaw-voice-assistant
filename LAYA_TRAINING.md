@@ -296,7 +296,16 @@ Dienst-Wächter (`dienstwaechter:`) meldet und heilt einen solchen Ausfall.
    laufenden Checkpoint.
 4. **Schranken vor dem Umschalten:**
    - Rauchtest grün.
-   - Test-Set: nicht mehr FALSCH als der laufende Checkpoint.
+   - Test-Set: nicht mehr FALSCH als der laufende Checkpoint — insgesamt
+     **und bei keinem einzelnen Ziel** (seit 2026-12-31,
+     `laya_nachtraining.ziele_schlechter`). Anlass: v13b wählte für
+     getrennt geschriebene „Fernseh Elektronik“ / „FernsehElektronik“ den
+     Fernseher, 7 Fehlschaltungen seit 19.12.; frühere Checkpoints trafen 4
+     davon. Das Test-Set hatte keinen Satz zu diesem Ziel, und die Kontrolle
+     am Trainingsende („ziel 100 %“) besteht aus Kunstsätzen desselben
+     Generators — dort fehlte die Form, weil `_schreibvarianten` nur an einer
+     festen Endungsliste zerlegt („Elektronik“ fehlt). Deshalb kommen
+     Uneinigkeiten Laya/Gemma und Argus-Befunde gelabelt ins Test-Set.
    - Keine Ausfälle.
    - Die capabilities-Version stimmt mit der Live-Version überein.
 5. **Umschalten:** `LAYA_CKPT` auf das neue Verzeichnis, `--force-recreate`,

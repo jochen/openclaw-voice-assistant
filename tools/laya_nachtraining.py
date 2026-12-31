@@ -43,10 +43,12 @@ Ablauf — jede Stufe eine Falle aus LAYA_TRAINING.md:
     --pruef-port (nie auf dem Live-Port, sonst entscheidet der Assistent
     mit dem Kandidaten). Ausfaelle machen eine Messung ungueltig (Falle 7).
  5. Die weichenden Container wieder an, Qwen antwortet wieder (Falle 12).
- 6. Schranke: bester Kandidat = wenigste FALSCH, dann meiste richtig.
-    Umgeschaltet wird nur, wenn er keine Ausfaelle hat, nicht mehr FALSCH als
-    der laufende, und seine capabilities noch die Live-Version sind
-    (Entscheidung Jochen 2026-10-06: automatisch, mit Schranken).
+ 6. Schranke: bester Kandidat = kein Rueckschritt je Ziel, dann wenigste
+    FALSCH, dann meiste richtig. Umgeschaltet wird nur, wenn er keine
+    Ausfaelle hat, nicht mehr FALSCH als der laufende — insgesamt UND bei
+    keinem einzelnen Ziel (seit 2026-12-31, `ziele_schlechter`) — und seine
+    capabilities noch die Live-Version sind (Entscheidung Jochen 2026-10-06:
+    automatisch, mit Schranken).
  7. Umschalten: LAYA_CKPT in der compose-Datei, --force-recreate (Falle 5),
     /health nennt den neuen Checkpoint, Rauchtest = Test-Set gegen den
     Live-Port mit denselben Zahlen (Falle 4, 6 — waermt auch vor). Faellt
@@ -140,6 +142,38 @@ def zahlen(z) -> dict:
     return {k: c[k] for k in ("richtig", "verpasst", "FALSCH", "Ausfall")}
 
 
+def falsch_je_ziel(zeilen: list[dict]) -> dict[str, int]:
+    """FALSCH je Ziel: das gemeinte Ziel, wenn das Label eins hat, sonst das
+    ausgefuehrte. Grundlage der Schranke je Ziel (seit 2026-12-31)."""
+    out: dict[str, int] = {}
+    for z in zeilen:
+        if z.get("laya_klasse") != "FALSCH":
+            continue
+        soll, ist = z.get("soll") or "", z.get("laya") or ""
+        ziel = soll.split("/")[0] if "/" in soll else ist.split("/")[0]
+        out[ziel] = out.get(ziel, 0) + 1
+    return out
+
+
+def ziele_schlechter(alt: dict | None, neu: dict) -> list[tuple[str, int, int]]:
+    """Ziele, bei denen der Kandidat mehr FALSCH hat als der laufende
+    Checkpoint: [(ziel, alt, neu)]. Anlass 2026-12-31: v13b waehlte fuer
+    getrennt geschriebene „Fernseh Elektronik“ den Fernseher (7 Fehlschaltungen
+    seit 19.12.), und keine Zahl am Umschalten konnte es zeigen — im Test-Set
+    stand kein Satz zu diesem Ziel, und ein Rueckschritt bei einem Ziel geht in
+    der Gesamtzahl unter, wenn ein anderes zufaellig besser wird."""
+    a = (alt or {}).get("falsch_je_ziel") or {}
+    n = neu.get("falsch_je_ziel") or {}
+    return sorted((z, a.get(z, 0), k) for z, k in n.items() if k > a.get(z, 0))
+
+
+def bester(gueltig: dict[str, dict], alt: dict | None) -> str:
+    """Kandidat ohne Rueckschritt je Ziel vor einem mit; dann wenigste FALSCH,
+    dann meiste richtig. Dieselbe Wahl daheim und beim Holen vom Fern-Rechner."""
+    return min(gueltig, key=lambda k: (bool(ziele_schlechter(alt, gueltig[k])),
+                                       gueltig[k]["FALSCH"], -gueltig[k]["richtig"]))
+
+
 def zeile(name: str, z: dict | None) -> str:
     if not z:
         return f"{name}: nicht gemessen"
@@ -174,9 +208,11 @@ class Lauf:
         """Test-Set gegen einen Laya-Endpunkt, Live-capabilities des Aktuators."""
         self.cfg.laya_url = url
         try:
-            z, *_ = aktuator_vergleich.messen(self.akt, url, self.cfg.laya_schwelle,
-                                              mit_gemma=False)
-            return zahlen(z)
+            z, _ms, zeilen, _k = aktuator_vergleich.messen(self.akt, url, self.cfg.laya_schwelle,
+                                                           mit_gemma=False)
+            erg = zahlen(z)
+            erg["falsch_je_ziel"] = falsch_je_ziel(zeilen)
+            return erg
         except Exception as exc:
             log(f"Messung gegen {url} gescheitert: {exc}")
             return None
@@ -406,7 +442,7 @@ class Lauf:
             gueltig = {k: gemessen[k] for k in fertig if gemessen.get(k)
                        and gemessen[k]["Ausfall"] == 0}
             if gueltig:
-                best = min(gueltig, key=lambda k: (gueltig[k]["FALSCH"], -gueltig[k]["richtig"]))
+                best = bester(gueltig, gemessen.get(ck["name"]))
                 t0 = time.time()
                 f.holen(best, self.a.modelle, os.path.join(self.a.modelle, ck["name"]))
                 log(f"fern: {best} geholt in {(time.time() - t0) / 60:.1f} min")
@@ -457,14 +493,18 @@ class Lauf:
             self.bericht["ergebnis"] = "kein gueltiger Kandidat"
             self.melden("⚠️ " + "\n".join(text + ["Kein gültiger Kandidat — bleibt beim alten."]))
             return 1
-        best = min(gueltig, key=lambda k: (gueltig[k]["FALSCH"], -gueltig[k]["richtig"]))
+        best = bester(gueltig, alt)
         bz = gueltig[best]
+        schlechter = ziele_schlechter(alt, bz)
         self.akt.refresh()
         grund = None
         if not alt or alt["Ausfall"]:
             grund = "der laufende Checkpoint ließ sich nicht messen"
         elif bz["FALSCH"] > alt["FALSCH"]:
             grund = f"{best} hat mehr FALSCH ({bz['FALSCH']} gegen {alt['FALSCH']})"
+        elif schlechter:
+            grund = f"{best} hat mehr FALSCH bei " + ", ".join(
+                f"{z} ({a} → {n})" for z, a, n in schlechter)
         elif ckpt_caps(os.path.join(self.a.modelle, best)) != self.akt.version:
             grund = f"capabilities sind inzwischen {self.akt.version}"
         elif self.a.ohne_umschalten:
