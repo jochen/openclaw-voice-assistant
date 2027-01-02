@@ -87,6 +87,7 @@ Sprachmodell. Es gibt kein handgepflegtes Gerätevokabular im Assistenten.
 | `ziele[].wert` | nur bei `setzen` | Assistent — `{einheit, min, max}`, landet als Bereichsangabe im Prompt. |
 | `ziele[].typ` | optional | nur informativ. Der Assistent kodiert **keine** Typen hart. |
 | `ziele[].kosten`, `reversibel` | optional | **nur die ausführende Seite.** Der Assistent liest sie nie. |
+| `ziele[].schaden` | optional | **nur das Laya-Nachtraining** (`tools/laya_schaden.py`), nie das Schalten. Wie schlimm es ist, wenn dieses Ziel *fälschlich* geschaltet wird: eine Zahl (1 = ein falsches Licht) oder Punkte je Aktion, `{"ein": 3, "aus": 10}`, auch `"setzen=0"`. Fehlt es, zählt jeder Fehler 1. Nicht in `version` einrechnen, sonst löst jede neue Punktzahl ein Training aus. Ziele mit Rückfrage zählen wenig: dort endet ein Irrtum in einer Frage. |
 
 Verben, die diese Installation benutzt: `ein`, `aus`, `auf`, `zu`, `setzen`,
 `aktivieren` (Szene), `starten` (Routine). Die Liste ist nicht fest verdrahtet —

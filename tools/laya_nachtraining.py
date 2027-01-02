@@ -45,7 +45,7 @@ Ablauf — jede Stufe eine Falle aus LAYA_TRAINING.md:
  5. Die weichenden Container wieder an, Qwen antwortet wieder (Falle 12).
  6. Schranke: bester Kandidat = kein Rueckschritt je Ziel, dann kleinster
     Schaden (Punkte je Fehlschaltung, tools/laya_schaden.py, seit
-    2027-01-02; ohne Punkte-Datei = Anzahl FALSCH), dann wenigste FALSCH,
+    2027-01-02; ohne Punkte = Anzahl FALSCH), dann wenigste FALSCH,
     dann meiste richtig. Umgeschaltet wird nur, wenn er keine Ausfaelle hat,
     nicht mehr Schaden als der laufende UND bei keinem einzelnen Ziel 2 oder
     mehr FALSCH mehr (seit 2026-12-31, `ziele_schlechter`,
@@ -218,15 +218,21 @@ class Lauf:
         self.bericht: dict = {"ts": datetime.now().isoformat(timespec="seconds")}
         self.gestoppt: list[str] = []
         self.image: str | None = None
-        # Kaputte Punkte-Datei: trainieren und messen ja, umschalten nein.
+        # Kaputte Punkte: trainieren und messen ja, umschalten nein.
+        self.schaden_tab: dict | None = None
         self.schaden_fehler: str | None = None
-        try:
-            self.schaden_tab = laya_schaden.laden()
-        except (ValueError, OSError) as exc:
-            self.schaden_tab, self.schaden_fehler = {}, str(exc)
-            log(f"schaden.json unbrauchbar: {exc}")
 
     # --- Bausteine ----------------------------------------------------
+    def schaden_laden(self) -> dict:
+        """Punkte einmal je Lauf: alle Kandidaten mit demselben Massstab."""
+        if self.schaden_tab is None:
+            try:
+                self.schaden_tab = laya_schaden.laden(self.akt.ziele)
+            except (ValueError, OSError) as exc:
+                self.schaden_tab, self.schaden_fehler = {}, str(exc)
+                log(f"Schadenspunkte unbrauchbar: {exc}")
+        return self.schaden_tab
+
     def messen(self, url: str) -> dict | None:
         """Test-Set gegen einen Laya-Endpunkt, Live-capabilities des Aktuators."""
         self.cfg.laya_url = url
@@ -235,7 +241,7 @@ class Lauf:
                                                            mit_gemma=False)
             erg = zahlen(z)
             erg["falsch_je_ziel"] = falsch_je_ziel(zeilen)
-            erg["schaden"] = laya_schaden.schaden(zeilen, self.akt.digest or {}, self.schaden_tab)
+            erg["schaden"] = laya_schaden.schaden(zeilen, self.akt.digest or {}, self.schaden_laden())
             return erg
         except Exception as exc:
             log(f"Messung gegen {url} gescheitert: {exc}")
@@ -514,9 +520,9 @@ class Lauf:
                 f"{ck.get('capabilities')}, {self.bericht.get('weg', 'daheim')})",
                 "Test-Set richtig/verpasst/FALSCH:", zeile(ck["name"], alt)]
         text += [zeile(k, gemessen.get(k)) for k, _ in kandidaten]
-        fremd = laya_schaden.unbekannte_ziele(self.schaden_tab, self.akt.digest or {})
+        fremd = laya_schaden.unbekannte_ziele(self.schaden_laden(), self.akt.digest or {})
         if fremd:
-            text.append("⚠️ schaden.json nennt unbekannte Ziele: " + ", ".join(fremd))
+            text.append("⚠️ Schadenspunkte für unbekannte Ziele: " + ", ".join(fremd))
         if not gueltig:
             self.bericht["ergebnis"] = "kein gueltiger Kandidat"
             self.melden("⚠️ " + "\n".join(text + ["Kein gültiger Kandidat — bleibt beim alten."]))
@@ -529,7 +535,7 @@ class Lauf:
         if not alt or alt["Ausfall"]:
             grund = "der laufende Checkpoint ließ sich nicht messen"
         elif self.schaden_fehler:
-            grund = f"schaden.json ist unbrauchbar ({self.schaden_fehler})"
+            grund = f"die Schadenspunkte sind unbrauchbar ({self.schaden_fehler})"
         elif schaden_von(bz) > schaden_von(alt):
             grund = (f"{best} richtet mehr Schaden an ({schaden_von(bz):g} gegen "
                      f"{schaden_von(alt):g} Punkte)")

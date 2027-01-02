@@ -91,7 +91,7 @@ class SchadenTest(unittest.TestCase):
         self.assertEqual(schaden(zeilen, _DIGEST, _TAB), 11)
 
     def test_ohne_tabelle_ist_schaden_die_anzahl(self):
-        self.assertEqual(laden("/gibt/es/nicht.json"), {})
+        self.assertEqual(laden(datei="/gibt/es/nicht.json"), {})
         zeilen = [_z("x", "tv/aus", "FALSCH"), _z("x", "lampe/ein", "FALSCH")]
         self.assertEqual(schaden(zeilen, _DIGEST, {}), 2)
 
@@ -101,7 +101,20 @@ class SchadenTest(unittest.TestCase):
                 json.dump(t, f)
                 f.flush()
                 with self.assertRaises(ValueError, msg=str(t)):
-                    laden(f.name)
+                    laden(datei=f.name)
+
+    def test_punkte_der_gegenstelle_gewinnen(self):
+        ziele = [{"id": "tv", "schaden": {"ein": 3, "aus": 10}}, {"id": "lampe", "schaden": 1}, {"id": "alt"}]
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
+            json.dump({"standard": 7}, f)
+            f.flush()
+            t = laden(ziele, f.name)
+            self.assertEqual([punkte(w, _DIGEST, t) for w in ("tv/aus", "tv/ein", "lampe/ein", "alt/ein")],
+                             [10, 3, 1, 1])
+            # kein Ziel traegt das Feld -> Datei
+            self.assertEqual(punkte("lampe/ein", _DIGEST, laden([{"id": "tv"}], f.name)), 7)
+        with self.assertRaises(ValueError):
+            laden([{"id": "tv", "schaden": {"aus": "viel"}}])
 
     def test_umbenanntes_ziel_faellt_auf(self):
         self.assertEqual(unbekannte_ziele({"ziel": {"tv": 1, "weg": 2}}, _DIGEST), ["weg"])

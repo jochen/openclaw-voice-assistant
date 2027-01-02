@@ -1053,9 +1053,9 @@ Live-Version und meldet eine Abweichung (Telegram, Chat des Überwachers), und
 neu: zwei Seeds, gegen das Test-Set neben dem laufenden Checkpoint gemessen,
 umgeschaltet nur, wenn seine Falschschaltungen nicht mehr Schaden anrichten und
 der Rauchtest nach dem Umschalten die Zahlen reproduziert. Jede
-Falschschaltung zählt 1, es sei denn, `testsets/schaden.json` gibt Punkte je
-Ziel, Aktion oder Gerätetyp vor (ein fälschlich ausgeschalteter Fernseher
-stört mehr als ein falsches Licht; Aufbau in `tools/laya_schaden.py`). Die
+Falschschaltung zählt 1, es sei denn, `/capabilities` gibt je Ziel Punkte
+im Feld `schaden` vor (ein fälschlich ausgeschalteter Fernseher stört mehr
+als ein falsches Licht; siehe `ACTUATOR_INTERFACE.md`). Die
 Punkte wählen nur das Modell, am Schalten ändern sie nichts. Die Vorlagen des Generators
 sind deutsch.
 

@@ -336,12 +336,14 @@ Dienst-Wächter (`dienstwaechter:`) meldet und heilt einen solchen Ausfall.
      2027-01-02, Jochen). Jede Fehlschaltung kostet Punkte nach dem, was
      fälschlich ausgeführt wurde: ein falsches Licht 1, ein ausgeschalteter
      Fernseher 10. Das wählt nur das Modell, am Schalten ändert sich nichts.
-     Punkte in `testsets/schaden.json`, Aufbau im Docstring von
-     `tools/laya_schaden.py`; ohne Datei zählt jeder Fehler 1, also wie
-     vorher „nicht mehr FALSCH“. Das Werkzeug bewertet auch einzelne
-     Messungen (`aktuator_vergleich --json`). Grenze: das Maß sieht nur, was
-     im Test-Set vorkommt, und dort stehen kaum Sätze, an denen ein teures
-     Ausschalten schiefgehen könnte.
+     Punkte aus dem Feld `schaden` je Ziel in `/capabilities`
+     (`ACTUATOR_INTERFACE.md`, Regeln in `tools/laya_schaden.py`); ohne
+     Punkte zählt jeder Fehler 1, also wie vorher „nicht mehr FALSCH“. Das Werkzeug bewertet auch einzelne
+     Messungen (`aktuator_vergleich --json`). Das Maß sieht nur, was
+     im Test-Set steht: seit 2027-01-02 dort 50 Sätze mehr zu teuren Zielen
+     (9 echte, 41 erdacht). v14b schaltet an 5 davon falsch, bei
+     Feststellungen („Der Fernseher ist schon aus“) und Gruß („Guten
+     Morgen“ → Nachtruhe): eine Lücke in den Trainingsdaten.
    - Test-Set: **bei keinem einzelnen Ziel 2 oder mehr FALSCH mehr** (seit 2026-12-31,
      `laya_nachtraining.ziele_schlechter`). Anlass: v13b wählte für
      getrennt geschriebene „Fernseh Elektronik“ / „FernsehElektronik“ den
