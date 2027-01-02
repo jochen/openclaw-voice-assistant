@@ -332,8 +332,17 @@ Dienst-Wächter (`dienstwaechter:`) meldet und heilt einen solchen Ausfall.
    laufenden Checkpoint.
 4. **Schranken vor dem Umschalten:**
    - Rauchtest grün.
-   - Test-Set: nicht mehr FALSCH als der laufende Checkpoint — insgesamt
-     **und bei keinem einzelnen Ziel um 2 oder mehr** (seit 2026-12-31,
+   - Test-Set: **nicht mehr Schaden** als der laufende Checkpoint (seit
+     2027-01-02, Jochen). Jede Fehlschaltung kostet Punkte nach dem, was
+     fälschlich ausgeführt wurde: ein falsches Licht 1, ein ausgeschalteter
+     Fernseher 10. Das wählt nur das Modell, am Schalten ändert sich nichts.
+     Punkte in `testsets/schaden.json`, Aufbau im Docstring von
+     `tools/laya_schaden.py`; ohne Datei zählt jeder Fehler 1, also wie
+     vorher „nicht mehr FALSCH“. Das Werkzeug bewertet auch einzelne
+     Messungen (`aktuator_vergleich --json`). Grenze: das Maß sieht nur, was
+     im Test-Set vorkommt, und dort stehen kaum Sätze, an denen ein teures
+     Ausschalten schiefgehen könnte.
+   - Test-Set: **bei keinem einzelnen Ziel 2 oder mehr FALSCH mehr** (seit 2026-12-31,
      `laya_nachtraining.ziele_schlechter`). Anlass: v13b wählte für
      getrennt geschriebene „Fernseh Elektronik“ / „FernsehElektronik“ den
      Fernseher, 7 Fehlschaltungen seit 19.12. Live trafen frühere

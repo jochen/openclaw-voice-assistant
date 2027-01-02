@@ -1051,8 +1051,12 @@ Checkpoints, der Assistent vergleicht sie nach jedem Refresh mit der
 Live-Version und meldet eine Abweichung (Telegram, Chat des Überwachers), und
 `tools/laya_nachtraining.py` (systemd-Timer, nachts) trainiert bei Abweichung
 neu: zwei Seeds, gegen das Test-Set neben dem laufenden Checkpoint gemessen,
-umgeschaltet nur, wenn er nicht mehr Falschschaltungen hat und der Rauchtest
-nach dem Umschalten die Zahlen reproduziert. Die Vorlagen des Generators
+umgeschaltet nur, wenn seine Falschschaltungen nicht mehr Schaden anrichten und
+der Rauchtest nach dem Umschalten die Zahlen reproduziert. Jede
+Falschschaltung zählt 1, es sei denn, `testsets/schaden.json` gibt Punkte je
+Ziel, Aktion oder Gerätetyp vor (ein fälschlich ausgeschalteter Fernseher
+stört mehr als ein falsches Licht; Aufbau in `tools/laya_schaden.py`). Die
+Punkte wählen nur das Modell, am Schalten ändern sie nichts. Die Vorlagen des Generators
 sind deutsch.
 
 **Die Ausgabe des Modells kurz halten.** Die Klassifikation antwortet in

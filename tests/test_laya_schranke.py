@@ -1,8 +1,15 @@
 """Schranke je Ziel im Laya-Nachtraining (tools/laya_nachtraining.py)."""
 
+import json
+import os
+import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
-from tools.laya_nachtraining import bester, falsch_je_ziel, ziele_schlechter
+from tools import laya_nachtraining
+from tools.laya_nachtraining import Lauf, bester, falsch_je_ziel, ziele_schlechter
+from tools.laya_schaden import laden, punkte, schaden, unbekannte_ziele
 
 
 def _z(soll, laya, klasse):
@@ -63,6 +70,73 @@ class SchrankeTest(unittest.TestCase):
         gueltig = {"v14a": self._m(1, 300, {"tuerrollo": 1}),
                    "v14b": self._m(2, 310, {"tuerrollo": 2})}
         self.assertEqual(bester(gueltig, alt), "v14a")
+
+
+_DIGEST = {"tv": {"typ": "schalter"}, "lampe": {"typ": "licht"},
+           "rollo_a": {"typ": "rollo"}, "rollo_kind": {"typ": "rollo"}}
+_TAB = {"standard": 1, "typ": {"rollo": 3},
+        "ziel": {"tv": {"ein": 3, "aus": 10}, "rollo_kind": {"auf": 5, "setzen": 5, "setzen=0": 3}}}
+
+
+class SchadenTest(unittest.TestCase):
+    def test_genauestes_zuerst(self):
+        for was, p in (("tv/aus", 10), ("tv/ein", 3), ("lampe/aus", 1), ("neu/ein", 1),
+                       ("rollo_a/setzen=50", 3), ("rollo_kind/auf", 5), ("rollo_kind/setzen=70", 5),
+                       ("rollo_kind/setzen=0", 3), ("rollo_kind/zu", 3)):
+            self.assertEqual(punkte(was, _DIGEST, _TAB), p, was)
+
+    def test_nur_falsch_und_das_ausgefuehrte(self):
+        zeilen = [_z("lampe/aus", "tv/aus", "FALSCH"), _z("tv/aus", "lampe/aus", "FALSCH"),
+                  _z("tv/aus", "tv/aus", "richtig"), _z("tv/aus", "Brain", "verpasst")]
+        self.assertEqual(schaden(zeilen, _DIGEST, _TAB), 11)
+
+    def test_ohne_tabelle_ist_schaden_die_anzahl(self):
+        self.assertEqual(laden("/gibt/es/nicht.json"), {})
+        zeilen = [_z("x", "tv/aus", "FALSCH"), _z("x", "lampe/ein", "FALSCH")]
+        self.assertEqual(schaden(zeilen, _DIGEST, {}), 2)
+
+    def test_kaputte_tabelle_meldet_sich(self):
+        for t in ({"ziele": {}}, {"ziel": {"tv": {"aus": "10"}}}, {"standard": -1}, {"typ": 3}, []):
+            with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
+                json.dump(t, f)
+                f.flush()
+                with self.assertRaises(ValueError, msg=str(t)):
+                    laden(f.name)
+
+    def test_umbenanntes_ziel_faellt_auf(self):
+        self.assertEqual(unbekannte_ziele({"ziel": {"tv": 1, "weg": 2}}, _DIGEST), ["weg"])
+
+
+class EntscheidenTest(unittest.TestCase):
+    """Die Umschalt-Entscheidung selbst, mit Attrappen statt Container."""
+
+    def _m(self, falsch, punkte_, richtig=300):
+        return {"richtig": richtig, "verpasst": 0, "FALSCH": falsch, "Ausfall": 0,
+                "falsch_je_ziel": {}, "schaden": punkte_}
+
+    def _lauf(self, alt, neu, fehler=None):
+        l = Lauf.__new__(Lauf)
+        l.a = SimpleNamespace(modelle="/x", ohne_umschalten=True)
+        l.akt = SimpleNamespace(refresh=lambda: True, version="c1", digest=_DIGEST)
+        l.bericht, l.schaden_tab, l.schaden_fehler = {}, {}, fehler
+        l.melden = lambda text: None
+        with mock.patch.object(laya_nachtraining, "ckpt_caps", lambda p: "c1"):
+            l.entscheiden({"name": "alt", "capabilities": "c0"}, "c1", [("neu", 1)],
+                          {"alt": alt, "neu": neu})
+        return l.bericht["ergebnis"]
+
+    def test_weniger_fehler_aber_mehr_schaden_bleibt_draussen(self):
+        self.assertIn("mehr Schaden", self._lauf(self._m(5, 5), self._m(3, 12)))
+
+    def test_mehr_fehler_aber_weniger_schaden_darf(self):
+        self.assertIn("--ohne-umschalten", self._lauf(self._m(2, 20), self._m(4, 4)))
+
+    def test_kaputte_punkte_sperren(self):
+        self.assertIn("unbrauchbar", self._lauf(self._m(2, 2), self._m(1, 1), fehler="x"))
+
+    def test_bester_nach_schaden(self):
+        alt = self._m(9, 90)
+        self.assertEqual(bester({"a": self._m(3, 12), "b": self._m(5, 5)}, alt), "b")
 
 
 if __name__ == "__main__":

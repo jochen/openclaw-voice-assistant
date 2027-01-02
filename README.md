@@ -1015,8 +1015,12 @@ checkpoint's capabilities version in `/health`, the assistant compares it with
 the live version after every refresh and reports a mismatch (Telegram, the
 watcher's chat), and `tools/laya_nachtraining.py` (systemd timer, nightly)
 retrains on a mismatch: two seeds, measured against the test set next to the
-running checkpoint, switched only if it has no more wrong actions and the
-smoke test after the switch reproduces the numbers. The generator's
+running checkpoint, switched only if its wrong actions do no more harm and the
+smoke test after the switch reproduces the numbers. Every wrong action counts
+1 unless `testsets/schaden.json` assigns points per target, action or device
+type (a TV switched off by mistake is worse than a wrong light; format in
+`tools/laya_schaden.py`). The points only choose the model, they never affect
+switching. The generator's
 templates are German.
 
 **Keep the model's output short.** The classifier answers in compact JSON,

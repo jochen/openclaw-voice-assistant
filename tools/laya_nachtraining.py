@@ -43,10 +43,12 @@ Ablauf — jede Stufe eine Falle aus LAYA_TRAINING.md:
     --pruef-port (nie auf dem Live-Port, sonst entscheidet der Assistent
     mit dem Kandidaten). Ausfaelle machen eine Messung ungueltig (Falle 7).
  5. Die weichenden Container wieder an, Qwen antwortet wieder (Falle 12).
- 6. Schranke: bester Kandidat = kein Rueckschritt je Ziel, dann wenigste
-    FALSCH, dann meiste richtig. Umgeschaltet wird nur, wenn er keine
-    Ausfaelle hat, nicht mehr FALSCH als der laufende — insgesamt UND bei
-    keinem einzelnen Ziel um 2 oder mehr (seit 2026-12-31, `ziele_schlechter`,
+ 6. Schranke: bester Kandidat = kein Rueckschritt je Ziel, dann kleinster
+    Schaden (Punkte je Fehlschaltung, tools/laya_schaden.py, seit
+    2027-01-02; ohne Punkte-Datei = Anzahl FALSCH), dann wenigste FALSCH,
+    dann meiste richtig. Umgeschaltet wird nur, wenn er keine Ausfaelle hat,
+    nicht mehr Schaden als der laufende UND bei keinem einzelnen Ziel 2 oder
+    mehr FALSCH mehr (seit 2026-12-31, `ziele_schlechter`,
     1 ist Streuung) — und seine
     capabilities noch die Live-Version sind (Entscheidung Jochen 2026-10-06:
     automatisch, mit Schranken).
@@ -85,7 +87,7 @@ from voice_assistant.config import WORKSPACE, load_profile  # noqa: E402
 from voice_assistant.services import container, telegram  # noqa: E402
 from voice_assistant.services.actuator import Actuator  # noqa: E402
 from voice_assistant.services.aktuator_schatten import laya_checkpoint  # noqa: E402
-from tools import aktuator_vergleich  # noqa: E402
+from tools import aktuator_vergleich, laya_schaden  # noqa: E402
 from tools.laya_fern import Fern, basis_revision_daheim  # noqa: E402
 
 _TESTSETS = os.path.join(_REPO, "testsets")
@@ -175,17 +177,23 @@ def ziele_schlechter(alt: dict | None, neu: dict,
     return sorted((z, a.get(z, 0), k) for z, k in n.items() if k - a.get(z, 0) >= spielraum)
 
 
+def schaden_von(z: dict) -> float:
+    """Schaden einer Messung; ohne das Feld (vor 2027-01-02) die Anzahl FALSCH."""
+    return z.get("schaden", z["FALSCH"])
+
+
 def bester(gueltig: dict[str, dict], alt: dict | None) -> str:
-    """Kandidat ohne Rueckschritt je Ziel vor einem mit; dann wenigste FALSCH,
-    dann meiste richtig. Dieselbe Wahl daheim und beim Holen vom Fern-Rechner."""
+    """Kandidat ohne Rueckschritt je Ziel vor einem mit; dann kleinster Schaden,
+    wenigste FALSCH, meiste richtig. Dieselbe Wahl daheim und beim Holen vom Fern-Rechner."""
     return min(gueltig, key=lambda k: (bool(ziele_schlechter(alt, gueltig[k])),
-                                       gueltig[k]["FALSCH"], -gueltig[k]["richtig"]))
+                                       schaden_von(gueltig[k]), gueltig[k]["FALSCH"],
+                                       -gueltig[k]["richtig"]))
 
 
 def zeile(name: str, z: dict | None) -> str:
     if not z:
         return f"{name}: nicht gemessen"
-    return f"{name}: {z['richtig']}/{z['verpasst']}/{z['FALSCH']}" + (
+    return f"{name}: {z['richtig']}/{z['verpasst']}/{z['FALSCH']}, Schaden {schaden_von(z):g}" + (
         f" ({z['Ausfall']} Ausfälle!)" if z["Ausfall"] else "")
 
 
@@ -210,6 +218,13 @@ class Lauf:
         self.bericht: dict = {"ts": datetime.now().isoformat(timespec="seconds")}
         self.gestoppt: list[str] = []
         self.image: str | None = None
+        # Kaputte Punkte-Datei: trainieren und messen ja, umschalten nein.
+        self.schaden_fehler: str | None = None
+        try:
+            self.schaden_tab = laya_schaden.laden()
+        except (ValueError, OSError) as exc:
+            self.schaden_tab, self.schaden_fehler = {}, str(exc)
+            log(f"schaden.json unbrauchbar: {exc}")
 
     # --- Bausteine ----------------------------------------------------
     def messen(self, url: str) -> dict | None:
@@ -220,6 +235,7 @@ class Lauf:
                                                            mit_gemma=False)
             erg = zahlen(z)
             erg["falsch_je_ziel"] = falsch_je_ziel(zeilen)
+            erg["schaden"] = laya_schaden.schaden(zeilen, self.akt.digest or {}, self.schaden_tab)
             return erg
         except Exception as exc:
             log(f"Messung gegen {url} gescheitert: {exc}")
@@ -498,6 +514,9 @@ class Lauf:
                 f"{ck.get('capabilities')}, {self.bericht.get('weg', 'daheim')})",
                 "Test-Set richtig/verpasst/FALSCH:", zeile(ck["name"], alt)]
         text += [zeile(k, gemessen.get(k)) for k, _ in kandidaten]
+        fremd = laya_schaden.unbekannte_ziele(self.schaden_tab, self.akt.digest or {})
+        if fremd:
+            text.append("⚠️ schaden.json nennt unbekannte Ziele: " + ", ".join(fremd))
         if not gueltig:
             self.bericht["ergebnis"] = "kein gueltiger Kandidat"
             self.melden("⚠️ " + "\n".join(text + ["Kein gültiger Kandidat — bleibt beim alten."]))
@@ -509,8 +528,11 @@ class Lauf:
         grund = None
         if not alt or alt["Ausfall"]:
             grund = "der laufende Checkpoint ließ sich nicht messen"
-        elif bz["FALSCH"] > alt["FALSCH"]:
-            grund = f"{best} hat mehr FALSCH ({bz['FALSCH']} gegen {alt['FALSCH']})"
+        elif self.schaden_fehler:
+            grund = f"schaden.json ist unbrauchbar ({self.schaden_fehler})"
+        elif schaden_von(bz) > schaden_von(alt):
+            grund = (f"{best} richtet mehr Schaden an ({schaden_von(bz):g} gegen "
+                     f"{schaden_von(alt):g} Punkte)")
         elif schlechter:
             grund = f"{best} hat mehr FALSCH bei " + ", ".join(
                 f"{z} ({a} → {n})" for z, a, n in schlechter)
